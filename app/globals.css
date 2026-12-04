@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
 }
@@ -12,11 +13,16 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --theme-page: #101316;
+  --theme-surface: #282d32;
+  --theme-border: #505961;
+  --theme-muted: #858f99;
+  --theme-body: #c1cad2;
+  --theme-heading: #f1f4f6;
+  --background: var(--theme-page);
+  --foreground: var(--theme-body);
 }
 
 body {

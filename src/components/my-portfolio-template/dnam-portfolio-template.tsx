@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Image from "next/image"
+import ThemeToggle from "@/src/components/theme-toggle"
 import gsap from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { ScrollToPlugin } from "gsap/ScrollToPlugin"
@@ -704,6 +705,9 @@ const LABELS = {
   en: {
     sections: { cover: "cover", hello: "hello", education: "education", skills: "skills", projects: "projects", cases: "case studies", facts: "fun facts", thanks: "thank you" },
     contents: "Contents",
+    darkMode: "Dark mode",
+    switchToLight: "Switch to light mode",
+    switchToDark: "Switch to dark mode",
     menuLabel: null,
     close: "close ×",
     scroll: "scroll",
@@ -727,6 +731,9 @@ const LABELS = {
   vi: {
     sections: { cover: "mở đầu", hello: "giới thiệu", education: "hành trình", skills: "công nghệ", projects: "sản phẩm và học liệu", cases: "chi tiết", facts: "sở thích", thanks: "kết nối" },
     contents: "Mục lục",
+    darkMode: "Giao diện tối",
+    switchToLight: "Chuyển sang giao diện sáng",
+    switchToDark: "Chuyển sang giao diện tối",
     menuLabel: "Mục lục",
     close: "Đóng ×",
     scroll: "Cuộn xuống",
@@ -770,8 +777,10 @@ const CSS = `
 .mgn-h2{font-size:clamp(2.625rem,7.2cqi,7rem);margin:0;color:var(--fg)}
 
 .mgn-sheet{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:var(--mgn-h);padding:clamp(76px,8cqi,130px) clamp(18px,5.2cqi,92px) clamp(56px,6cqi,100px);color:var(--fg)}
-.mgn-sheet[data-tone=paper]{--fg:var(--mgn-ink);--muted:color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper));--rule:color-mix(in oklab,var(--mgn-ink) 16%,var(--mgn-paper));background:var(--mgn-paper)}
-.mgn-sheet[data-tone=night]{--fg:#ecebe7;--mgn-pen:var(--mgn-pen-night);--muted:color-mix(in oklab,#ecebe7 62%,var(--mgn-night));--rule:color-mix(in oklab,#ecebe7 16%,var(--mgn-night));isolation:isolate}
+.mgn-sheet[data-tone=paper]{--fg:var(--mgn-ink);--muted:var(--theme-muted,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)));--rule:var(--theme-border,color-mix(in oklab,var(--mgn-ink) 16%,var(--mgn-paper)));background:var(--mgn-paper)}
+.mgn-sheet[data-tone=night]{--fg:var(--theme-body,#ecebe7);--mgn-pen:var(--mgn-pen-night);--muted:var(--theme-muted,color-mix(in oklab,#ecebe7 62%,var(--mgn-night)));--rule:var(--theme-border,color-mix(in oklab,#ecebe7 16%,var(--mgn-night)));isolation:isolate}
+:root[data-theme=dark] .mgn-sheet :is(.mgn-display,.mgn-edu-t,.mgn-touch b,.mgn-email,.mgn-pill,.mgn-project-preview figcaption){color:var(--theme-heading)}
+:root[data-theme=dark] .mgn-sheet :is(.mgn-hint,.mgn-trait,.mgn-facts-note){color:var(--theme-muted)}
 .mgn-sheet>*{width:100%}
 .mgn-sheet-bg{position:absolute;inset:0;z-index:-1;background:var(--mgn-night);pointer-events:none}
 .mgn-grain{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.5;mix-blend-mode:multiply;background-image:radial-gradient(color-mix(in oklab,var(--mgn-ink) 9%,transparent) .6px,transparent .7px);background-size:5px 5px}
@@ -796,25 +805,32 @@ const CSS = `
 
 /* chrome */
 .mgn-top{position:sticky;top:0;height:0;z-index:50;mix-blend-mode:difference;pointer-events:none}
-.mgn-bar{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:8px clamp(18px,5.2cqi,92px);color:#fff;font-size:12px;letter-spacing:.06em;pointer-events:auto}
-.mgn-bar-right{justify-self:end;display:flex;align-items:baseline;gap:12px}
+:root[data-theme=dark] .mgn-top{mix-blend-mode:normal}
+.mgn-bar{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:8px clamp(18px,5.2cqi,92px);color:var(--theme-heading,#fff);background:var(--theme-surface,transparent);font-size:12px;letter-spacing:.06em;pointer-events:auto}
+.mgn-bar-right{justify-self:end;display:flex;align-items:center;gap:12px;min-width:0}
+.mgn-bar-name{white-space:nowrap}
 .mgn-bar-btn{position:relative;min-height:44px;padding:4px 12px;letter-spacing:.06em}
-.mgn-root .mgn-bar-btn:focus-visible{outline-color:#fff}
-.mgn-bar-btn .mgn-mark{stroke:#fff;opacity:0;transition:opacity .25s}
+.mgn-root :is(.mgn-bar-btn,.mgn-theme-toggle):focus-visible{outline-color:var(--theme-heading,#fff)}
+.mgn-bar-btn .mgn-mark{stroke:currentColor;opacity:0;transition:opacity .25s}
 .mgn-bar-btn:hover .mgn-mark,.mgn-bar-btn:focus-visible .mgn-mark{opacity:1}
-.mgn-bar-sec{font-family:var(--mgn-hand);font-size:19px;letter-spacing:0;min-width:5ch;text-align:right}
-.mgn-progress{position:absolute;left:0;right:0;bottom:0;height:1px;background:#fff;transform-origin:0 50%;transform:scaleX(0);opacity:.6}
+.mgn-bar-sec{font-family:var(--mgn-hand);font-size:19px;line-height:1.12;letter-spacing:0;min-width:0;text-align:right}
+.mgn-bar-right .mgn-theme-toggle{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--theme-border,color-mix(in srgb,currentColor 42%,transparent));border-radius:50%;touch-action:manipulation}
+.mgn-bar-right .mgn-theme-toggle:hover,.mgn-bar-right .mgn-theme-toggle:active{background:var(--theme-border,color-mix(in srgb,currentColor 20%,transparent))}
+.mgn-theme-toggle svg{width:22px;height:22px}
+.mgn-theme-toggle .mgn-theme-sun,:root[data-theme=dark] .mgn-theme-toggle .mgn-theme-moon{display:none}
+:root[data-theme=dark] .mgn-theme-toggle .mgn-theme-sun{display:block}
+.mgn-progress{position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--theme-muted,#fff);transform-origin:0 50%;transform:scaleX(0);opacity:.6}
 .mgn-hold{position:sticky;top:0;height:0;z-index:60}
-.mgn-index{position:absolute;left:0;right:0;top:0;height:var(--mgn-h);background:var(--mgn-paper);color:var(--mgn-ink);display:flex;flex-direction:column;justify-content:safe center;padding:70px clamp(18px,5.2cqi,92px) 32px;overflow:auto;overscroll-behavior:contain;clip-path:circle(0% at 50% 0%);visibility:hidden;transition:clip-path .5s cubic-bezier(.7,0,.2,1),visibility 0s .5s}
+.mgn-index{position:absolute;left:0;right:0;top:0;height:var(--mgn-h);background:var(--theme-surface,var(--mgn-paper));color:var(--mgn-ink);display:flex;flex-direction:column;justify-content:safe center;padding:70px clamp(18px,5.2cqi,92px) 32px;overflow:auto;overscroll-behavior:contain;clip-path:circle(0% at 50% 0%);visibility:hidden;transition:clip-path .5s cubic-bezier(.7,0,.2,1),visibility 0s .5s}
 .mgn-index[data-open=true]{clip-path:circle(150% at 50% 0%);visibility:visible;transition:clip-path .8s cubic-bezier(.7,0,.2,1),visibility 0s}
 .mgn-index[data-open=true]:has(:focus-visible),.mgn-top:has(:focus-visible)+.mgn-hold .mgn-index[data-open=false]{transition:none}
 .mgn-index ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(var(--rows),auto);gap:clamp(4px,.8cqi,12px) clamp(24px,4cqi,64px)}
-.mgn-index li button{display:flex;align-items:baseline;min-height:44px;padding-block:5px;gap:clamp(12px,2cqi,30px);font-family:var(--mgn-display);font-size:clamp(1.625rem,3.8cqi,3.75rem);line-height:1.12;text-align:left;color:var(--mgn-ink)}
+.mgn-index li button{display:flex;align-items:baseline;min-height:44px;padding-block:5px;gap:clamp(12px,2cqi,30px);font-family:var(--mgn-display);font-size:clamp(1.625rem,3.8cqi,3.75rem);line-height:1.12;text-align:left;color:var(--theme-heading,var(--mgn-ink))}
 .mgn-index li button small{font-family:var(--mgn-hand);font-size:.38em;color:var(--mgn-pen);min-width:2.2ch}
 .mgn-index li button .mgn-mk .mgn-draw{stroke-dashoffset:1;transition:stroke-dashoffset .55s cubic-bezier(.6,0,.2,1)}
 .mgn-index li button:hover .mgn-draw,.mgn-index li button:focus-visible .mgn-draw{stroke-dashoffset:0}
 .mgn-index-close{position:absolute;top:8px;right:clamp(18px,5.2cqi,92px);min-height:44px;padding-inline:10px;font-size:1rem;color:var(--mgn-pen)}
-.mgn-index-foot{margin-top:clamp(24px,4cqi,56px);font-size:12px;letter-spacing:.06em;color:color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper))}
+.mgn-index-foot{margin-top:clamp(24px,4cqi,56px);font-size:12px;letter-spacing:.06em;color:var(--theme-body,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)))}
 
 /* cover */
 .mgn-cover{display:grid;place-items:center;overflow:hidden;padding-top:60px;touch-action:pan-y}
@@ -834,8 +850,8 @@ const CSS = `
 .mgn-sig-arrow{position:absolute;right:calc(100% - .55em);top:.5em;width:2.3em;height:auto;aspect-ratio:150/110;stroke-width:2.1}
 .mgn-pill-wrap{position:relative;margin-top:clamp(8px,1.2cqi,18px);align-self:flex-end;margin-right:6%}
 .mgn-pill{position:relative;display:inline-block;padding:.32em 1.1em .36em;border:1.5px solid currentColor;border-radius:999px;font-size:clamp(12px,1.35cqi,19px);font-weight:400;letter-spacing:.02em;color:var(--fg)}
-.mgn-cover-in .mgn-cover-cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(24px,3cqi,44px);padding:8px 16px;border-radius:6px;background:var(--mgn-pen);color:var(--mgn-paper);font-size:1rem;font-weight:500;transition:background .2s}
-.mgn-cover-cta:hover,.mgn-cover-cta:active{background:var(--mgn-ink)}
+.mgn-cover-in .mgn-cover-cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(24px,3cqi,44px);padding:8px 16px;border-radius:6px;background:var(--theme-surface,var(--mgn-pen));color:var(--theme-heading,var(--mgn-paper));box-shadow:inset 0 0 0 1px var(--theme-border,transparent);font-size:1rem;font-weight:500;transition:background .2s}
+.mgn-cover-cta:hover,.mgn-cover-cta:active{background:var(--theme-border,var(--mgn-ink))}
 .mgn-cover-meta{position:absolute;left:clamp(18px,5.2cqi,92px);right:clamp(18px,5.2cqi,92px);bottom:clamp(20px,3cqi,40px);width:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:clamp(8px,2cqi,16px);font-size:12px;letter-spacing:.06em;color:var(--muted)}
 .mgn-hint{display:flex;align-items:center;gap:6px;font-family:var(--mgn-hand);font-size:clamp(16px,4cqi,22px);letter-spacing:0;color:var(--mgn-pen);white-space:nowrap}
 .mgn-hint svg{width:22px;height:40px;animation:mgn-bob 2.2s ease-in-out infinite}
@@ -911,7 +927,7 @@ const CSS = `
 .mgn-project-previews{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2cqi,32px);list-style:none;margin:0;padding:0}
 /* Keep keyboard targets in their reading positions while the deck has focus. */
 .mgn-project-previews:has(a:focus-visible)>li{transform:none!important}
-.mgn-project-preview>a{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--rule);border-radius:8px;background:var(--mgn-night)}
+.mgn-project-preview>a{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--rule);border-radius:8px;background:var(--theme-surface,var(--mgn-night))}
 .mgn-project-preview img{object-fit:contain}
 .mgn-project-preview figcaption{margin-top:9px;font-size:clamp(14px,1.2cqi,17px);font-weight:500}
 .mgn-project-preview figure{margin:0}
@@ -1012,7 +1028,7 @@ const CSS = `
 .mgn-links a .mgn-draw{stroke-dashoffset:1;transition:stroke-dashoffset .45s cubic-bezier(.6,0,.2,1)}
 .mgn-links a:hover .mgn-draw,.mgn-links a:focus-visible .mgn-draw{stroke-dashoffset:0}
 .mgn-letter{font-size:clamp(21px,2.05cqi,30px);line-height:1.22;max-width:21em;justify-self:end}
-.mgn-letter p{margin:0 0 .8em}
+.mgn-letter p{margin:0 0 .8em;color:var(--theme-body,inherit)}
 .mgn-signature{position:relative;display:inline-block;font-size:1.5em;margin-top:.2em;transform:rotate(-4deg)}
 .mgn-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;padding-top:clamp(36px,5cqi,70px);margin-top:clamp(36px,5cqi,70px);border-top:1px solid var(--rule);font-size:12px;letter-spacing:.06em;color:var(--muted);max-width:1500px;margin-left:auto;margin-right:auto}
 .mgn-foot button{font-family:var(--mgn-hand);font-size:21px;letter-spacing:0;color:var(--mgn-pen);display:flex;align-items:center;gap:6px}
@@ -1033,6 +1049,7 @@ const CSS = `
   .mgn-fact:nth-child(n){transform:none}
   .mgn-fact:nth-child(even){transform:translateY(26px)}
 }
+@container (max-width:700px){.mgn-bar-name{display:none}}
 @container (max-width:640px){
   .mgn-sheet:is([data-sheet=hello],[data-sheet=education],[data-sheet=skills],[data-sheet=facts],[data-sheet=thanks]){min-height:0;padding-block:76px 48px}
   .mgn-two{gap:16px}
@@ -1045,10 +1062,11 @@ const CSS = `
   .mgn-cover-meta{bottom:14px}
 }
 @container (max-width:520px){
-  .mgn-bar{grid-template-columns:auto 1fr;font-size:11px}
+  .mgn-bar{grid-template-columns:auto minmax(0,1fr);font-size:11px}
   .mgn-bar>:first-child{display:none}
   .mgn-bar>:nth-child(2){justify-self:start}
-  .mgn-bar-name{display:none}
+  .mgn-bar-right{gap:8px}
+  .mgn-bar-sec{font-size:16px}
   .mgn-skill-list{columns:1}
   .mgn-index ol{grid-template-columns:minmax(0,1fr);grid-auto-flow:row;grid-template-rows:none}
   .mgn-card{width:23cqi}
@@ -1600,7 +1618,10 @@ function Cover({ info, title, name, role, year, location, docLabel, inkTrail, sc
     resize()
     const ro = new ResizeObserver(resize)
     ro.observe(host)
-    const pen = getComputedStyle(host).getPropertyValue("--mgn-pen").trim() || "#7d84ef"
+    const readPen = () => getComputedStyle(host).getPropertyValue("--mgn-pen").trim() || "#7d84ef"
+    let pen = readPen()
+    const themeObserver = new MutationObserver(() => { pen = readPen() })
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
     const LIFE = 950
     const pts = [] as { x: number; y: number; t: number; gap: boolean }[]
     let raf = 0
@@ -1636,6 +1657,7 @@ function Cover({ info, title, name, role, year, location, docLabel, inkTrail, sc
     host.addEventListener("pointermove", onMove)
     return () => {
       host.removeEventListener("pointermove", onMove)
+      themeObserver.disconnect()
       cancelAnimationFrame(raf)
       ro.disconnect()
     }
@@ -1857,7 +1879,7 @@ function Skills({ info, tools, toolNote, intro, skills, books, booksNote, toolki
                 <button
                   key={i}
                   className="mgn-tool"
-                  style={{ background: t.bg, color: t.fg }}
+                  style={{ background: `var(--theme-surface, ${t.bg})`, color: `var(--theme-heading, ${t.fg})` }}
                   data-on={on === i}
                   aria-label={t.name}
                   onPointerEnter={() => setOn(i)}
@@ -2254,6 +2276,7 @@ function Chrome({ year, docLabel, name, items, secRef, labels, open, setOpen, on
             <span className="mgn-bar-sec" ref={secRef}>
               {items[0] ? items[0].label.toLowerCase() : ""}
             </span>
+            <ThemeToggle label={labels.darkMode} lightHint={labels.switchToLight} darkHint={labels.switchToDark} />
           </span>
           <span className="mgn-progress" />
         </div>
@@ -2606,11 +2629,11 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
   }, [animKey])
 
   const style = {
-    "--mgn-paper": colors.paper,
-    "--mgn-night": colors.night,
-    "--mgn-ink": colors.ink,
-    "--mgn-pen": colors.pen,
-    "--mgn-pen-night": props.colors?.pen ?? "#b1adff",
+    "--mgn-paper": `var(--theme-page, ${colors.paper})`,
+    "--mgn-night": `var(--theme-page, ${colors.night})`,
+    "--mgn-ink": `var(--theme-body, ${colors.ink})`,
+    "--mgn-pen": `var(--theme-heading, ${colors.pen})`,
+    "--mgn-pen-night": `var(--theme-heading, ${props.colors?.pen ?? "#b1adff"})`,
     "--mgn-h": height,
     "--mgn-portrait-position": portraitPosition,
     "--mgn-display": fonts.display || "'DM Serif Display', 'Bodoni 72', Didot, Georgia, serif",
