@@ -17,8 +17,7 @@
   color-scheme: dark;
   --theme-page: #101316;
   --theme-surface: #282d32;
-  --theme-border: #505961;
-  --theme-muted: #858f99;
+  --theme-muted: #7d84ef;
   --theme-body: #c1cad2;
   --theme-heading: #f1f4f6;
   --background: var(--theme-page);

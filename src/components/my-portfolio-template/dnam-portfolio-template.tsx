@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import Image from "next/image"
 import ThemeToggle from "@/src/components/theme-toggle"
 import gsap from "gsap"
@@ -21,6 +22,23 @@ type MgnProjectPreview = {
   alt: string
 }
 
+export type MgnProjectAppLesson = {
+  tag: string
+  title: string
+  topic: string
+  question: string
+  options: { text: string; correct?: boolean }[]
+  feedback: string
+}
+
+export type MgnProjectAppPreview = {
+  brand: string
+  context: string
+  lessonsLabel: string
+  practiceLabel: string
+  lessons: MgnProjectAppLesson[]
+}
+
 export type MgnProject = {
   name: string
   /** One line for the phone cover screen. */
@@ -30,6 +48,10 @@ export type MgnProject = {
   year?: string
   /** A paragraph. *phrase* gets a pen underline, [phrase] a pen oval. */
   summary: string
+  /** Concise factual points shown alongside the summary in list layout. */
+  highlights?: string[]
+  /** Live UI preview for software/web projects in list layout. */
+  appPreview?: MgnProjectAppPreview
   /** A handwritten callout next to the summary. */
   challenge?: string
   /** A handwritten aside beside the phones. */
@@ -721,6 +743,14 @@ const LABELS = {
     challenge: "my challenge:",
     visitProject: "see the full case study",
     viewPreview: "View preview for",
+    previewAction: "Expand",
+    openOriginal: "Open full image",
+    prevPreview: "Previous slide",
+    nextPreview: "Next slide",
+    closePreview: "Close preview",
+    correctAnswer: "Correct",
+    tryAgainAnswer: "Try another choice",
+    selectAnswerHint: "Choose an answer to check your result.",
     factsHeading: "Fun Facts",
     drawAgain: "draw again",
     contact: "Get in touch:",
@@ -747,6 +777,14 @@ const LABELS = {
     challenge: "Thử thách của tôi",
     visitProject: "Xem chi tiết",
     viewPreview: "Xem ảnh",
+    previewAction: "Xem lớn",
+    openOriginal: "Mở ảnh gốc",
+    prevPreview: "Ảnh trước",
+    nextPreview: "Ảnh tiếp theo",
+    closePreview: "Đóng xem trước",
+    correctAnswer: "Chính xác",
+    tryAgainAnswer: "Thử chọn đáp án khác",
+    selectAnswerHint: "Chọn một đáp án để kiểm tra kết quả.",
     factsHeading: "Sở thích",
     drawAgain: "vẽ lại",
     contact: "Email công việc",
@@ -760,29 +798,26 @@ type MgnLabels = (typeof LABELS)[keyof typeof LABELS]
 
 /* ------------------------------------------------------------------ style */
 
-const PREVIEW_DEAL_DESKTOP = "(min-width: 861px) and (min-height: 640px)"
-
 const CSS = `
-.mgn-root{position:relative;container-type:inline-size;isolation:isolate;overflow-x:clip;background:var(--mgn-paper);color:var(--mgn-ink);font-family:var(--mgn-body);font-weight:400;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.mgn-root{position:relative;container-type:inline-size;isolation:isolate;overflow-x:clip;background:var(--mgn-paper);color:var(--mgn-ink);font-family:var(--mgn-body);font-weight:500;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .mgn-root *,.mgn-root *::before,.mgn-root *::after{box-sizing:border-box}
 .mgn-root :where(img){max-width:none;display:block}
 .mgn-root :where(button){font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .mgn-root :where(a){color:inherit;text-decoration:none}
 .mgn-root :focus-visible{outline:2px dashed var(--mgn-pen);outline-offset:4px;border-radius:6px}
 
-.mgn-display{font-family:var(--mgn-display);font-weight:400;line-height:.92;letter-spacing:-.012em}
+.mgn-display{font-family:var(--mgn-display);font-weight:500;line-height:.92;letter-spacing:-.012em}
 .mgn-hand{font-family:var(--mgn-hand);color:var(--mgn-pen);font-weight:500;line-height:1.02}
-.mgn-p{font-size:clamp(1rem,1.25cqi,1.125rem);line-height:1.65;color:var(--fg)}
+.mgn-p{font-size:clamp(1.0625rem,1.25cqi,1.25rem);line-height:1.65;color:var(--fg)}
 .mgn-muted{color:var(--muted)}
 .mgn-h2{font-size:clamp(2.625rem,7.2cqi,7rem);margin:0;color:var(--fg)}
 
 .mgn-sheet{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:var(--mgn-h);padding:clamp(76px,8cqi,130px) clamp(18px,5.2cqi,92px) clamp(56px,6cqi,100px);color:var(--fg)}
-.mgn-sheet[data-tone=paper]{--fg:var(--mgn-ink);--muted:var(--theme-muted,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)));--rule:var(--theme-border,color-mix(in oklab,var(--mgn-ink) 16%,var(--mgn-paper)));background:var(--mgn-paper)}
-.mgn-sheet[data-tone=night]{--fg:var(--theme-body,#ecebe7);--mgn-pen:var(--mgn-pen-night);--muted:var(--theme-muted,color-mix(in oklab,#ecebe7 62%,var(--mgn-night)));--rule:var(--theme-border,color-mix(in oklab,#ecebe7 16%,var(--mgn-night)));isolation:isolate}
-:root[data-theme=dark] .mgn-sheet :is(.mgn-display,.mgn-edu-t,.mgn-touch b,.mgn-email,.mgn-pill,.mgn-project-preview figcaption){color:var(--theme-heading)}
-:root[data-theme=dark] .mgn-sheet :is(.mgn-hint,.mgn-trait,.mgn-facts-note){color:var(--theme-muted)}
+.mgn-sheet[data-tone=paper]{--fg:var(--mgn-ink);--muted:var(--theme-muted,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)));--rule:color-mix(in oklab,var(--fg) 16%,var(--mgn-paper));background:var(--mgn-paper)}
+.mgn-sheet[data-tone=night]{--fg:var(--theme-body,#ecebe7);--mgn-pen:var(--mgn-pen-night);--muted:var(--theme-muted,color-mix(in oklab,#ecebe7 62%,var(--mgn-night)));--rule:color-mix(in oklab,var(--fg) 16%,var(--theme-page,var(--mgn-night)));isolation:isolate}
+:root[data-theme=dark] .mgn-sheet :is(.mgn-display,.mgn-edu-t,.mgn-langs h3){color:var(--theme-heading)}
 .mgn-sheet>*{width:100%}
-.mgn-sheet-bg{position:absolute;inset:0;z-index:-1;background:var(--mgn-night);pointer-events:none}
+.mgn-sheet-bg{position:absolute;inset:0;z-index:-1;background:var(--theme-page,var(--mgn-night));pointer-events:none}
 .mgn-grain{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.5;mix-blend-mode:multiply;background-image:radial-gradient(color-mix(in oklab,var(--mgn-ink) 9%,transparent) .6px,transparent .7px);background-size:5px 5px}
 .mgn-sheet[data-tone=night] .mgn-grain{mix-blend-mode:screen;background-image:radial-gradient(rgba(255,255,255,.05) .6px,transparent .7px)}
 
@@ -806,41 +841,42 @@ const CSS = `
 /* chrome */
 .mgn-top{position:sticky;top:0;height:0;z-index:50;mix-blend-mode:difference;pointer-events:none}
 :root[data-theme=dark] .mgn-top{mix-blend-mode:normal}
-.mgn-bar{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:8px clamp(18px,5.2cqi,92px);color:var(--theme-heading,#fff);background:var(--theme-surface,transparent);font-size:12px;letter-spacing:.06em;pointer-events:auto}
+.mgn-bar{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px;padding:8px clamp(18px,5.2cqi,92px);color:#fff;background:var(--theme-surface,transparent);font-size:14px;letter-spacing:.06em;pointer-events:auto}
 .mgn-bar-right{justify-self:end;display:flex;align-items:center;gap:12px;min-width:0}
 .mgn-bar-name{white-space:nowrap}
 .mgn-bar-btn{position:relative;min-height:44px;padding:4px 12px;letter-spacing:.06em}
-.mgn-root :is(.mgn-bar-btn,.mgn-theme-toggle):focus-visible{outline-color:var(--theme-heading,#fff)}
+.mgn-root :is(.mgn-bar-btn,.mgn-theme-toggle):focus-visible{outline-color:#fff}
 .mgn-bar-btn .mgn-mark{stroke:currentColor;opacity:0;transition:opacity .25s}
 .mgn-bar-btn:hover .mgn-mark,.mgn-bar-btn:focus-visible .mgn-mark{opacity:1}
 .mgn-bar-sec{font-family:var(--mgn-hand);font-size:19px;line-height:1.12;letter-spacing:0;min-width:0;text-align:right}
-.mgn-bar-right .mgn-theme-toggle{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--theme-border,color-mix(in srgb,currentColor 42%,transparent));border-radius:50%;touch-action:manipulation}
-.mgn-bar-right .mgn-theme-toggle:hover,.mgn-bar-right .mgn-theme-toggle:active{background:var(--theme-border,color-mix(in srgb,currentColor 20%,transparent))}
+.mgn-bar-right .mgn-theme-toggle{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid color-mix(in srgb,currentColor 42%,transparent);border-radius:50%;touch-action:manipulation}
+.mgn-bar-right .mgn-theme-toggle:hover,.mgn-bar-right .mgn-theme-toggle:active{background:color-mix(in srgb,currentColor 20%,transparent)}
 .mgn-theme-toggle svg{width:22px;height:22px}
 .mgn-theme-toggle .mgn-theme-sun,:root[data-theme=dark] .mgn-theme-toggle .mgn-theme-moon{display:none}
 :root[data-theme=dark] .mgn-theme-toggle .mgn-theme-sun{display:block}
-.mgn-progress{position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--theme-muted,#fff);transform-origin:0 50%;transform:scaleX(0);opacity:.6}
+.mgn-progress{position:absolute;left:0;right:0;bottom:0;height:1px;background:#fff;transform-origin:0 50%;transform:scaleX(0);opacity:.6}
 .mgn-hold{position:sticky;top:0;height:0;z-index:60}
 .mgn-index{position:absolute;left:0;right:0;top:0;height:var(--mgn-h);background:var(--theme-surface,var(--mgn-paper));color:var(--mgn-ink);display:flex;flex-direction:column;justify-content:safe center;padding:70px clamp(18px,5.2cqi,92px) 32px;overflow:auto;overscroll-behavior:contain;clip-path:circle(0% at 50% 0%);visibility:hidden;transition:clip-path .5s cubic-bezier(.7,0,.2,1),visibility 0s .5s}
+:root[data-theme=dark] .mgn-index{--mgn-pen:var(--mgn-pen-night)}
 .mgn-index[data-open=true]{clip-path:circle(150% at 50% 0%);visibility:visible;transition:clip-path .8s cubic-bezier(.7,0,.2,1),visibility 0s}
 .mgn-index[data-open=true]:has(:focus-visible),.mgn-top:has(:focus-visible)+.mgn-hold .mgn-index[data-open=false]{transition:none}
 .mgn-index ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(var(--rows),auto);gap:clamp(4px,.8cqi,12px) clamp(24px,4cqi,64px)}
-.mgn-index li button{display:flex;align-items:baseline;min-height:44px;padding-block:5px;gap:clamp(12px,2cqi,30px);font-family:var(--mgn-display);font-size:clamp(1.625rem,3.8cqi,3.75rem);line-height:1.12;text-align:left;color:var(--theme-heading,var(--mgn-ink))}
+.mgn-index li button{display:flex;align-items:baseline;min-height:44px;padding-block:5px;gap:clamp(12px,2cqi,30px);font-family:var(--mgn-display);font-size:clamp(1.625rem,3.8cqi,3.75rem);line-height:1.12;text-align:left;color:var(--mgn-ink)}
 .mgn-index li button small{font-family:var(--mgn-hand);font-size:.38em;color:var(--mgn-pen);min-width:2.2ch}
 .mgn-index li button .mgn-mk .mgn-draw{stroke-dashoffset:1;transition:stroke-dashoffset .55s cubic-bezier(.6,0,.2,1)}
 .mgn-index li button:hover .mgn-draw,.mgn-index li button:focus-visible .mgn-draw{stroke-dashoffset:0}
 .mgn-index-close{position:absolute;top:8px;right:clamp(18px,5.2cqi,92px);min-height:44px;padding-inline:10px;font-size:1rem;color:var(--mgn-pen)}
-.mgn-index-foot{margin-top:clamp(24px,4cqi,56px);font-size:12px;letter-spacing:.06em;color:var(--theme-body,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)))}
+.mgn-index-foot{margin-top:clamp(24px,4cqi,56px);font-size:14px;letter-spacing:.06em;color:var(--theme-body,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)))}
 
 /* cover */
 .mgn-cover{display:grid;place-items:center;overflow:hidden;padding-top:60px;touch-action:pan-y}
 .mgn-canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none;z-index:3}
 .mgn-cover-in{position:relative;display:flex;flex-direction:column;align-items:center}
-.mgn-title{display:flex;white-space:nowrap;font-size:clamp(48px,19cqi,330px);color:var(--fg);margin:0;position:relative;z-index:1}
+.mgn-title{display:flex;white-space:nowrap;font-size:clamp(50px,19cqi,350px);color:var(--fg);margin:0;position:relative;z-index:1}
 .mgn-l{position:relative;display:inline-block;will-change:transform}
 .mgn-lc{display:inline-block;overflow:hidden;padding:.08em .015em .16em;margin:-.08em -.015em -.16em}
 .mgn-li{display:inline-block}
-.mgn-orbit{position:absolute;left:50%;top:52%;width:0;height:0;pointer-events:none}
+.mgn-orbit{position:absolute;left:50%;top:60%;width:0;height:0;pointer-events:none}
 .mgn-orbit svg{position:absolute;overflow:visible;left:0;top:0}
 .mgn-orbit-back{z-index:-999}
 .mgn-star{position:absolute;left:0;top:0;width:0;height:0;z-index:2}
@@ -849,10 +885,10 @@ const CSS = `
 .mgn-sig{position:absolute;right:-1%;top:-.55em;transform:rotate(-7deg);font-size:clamp(30px,4.4cqi,72px);white-space:nowrap;cursor:default;z-index:2}
 .mgn-sig-arrow{position:absolute;right:calc(100% - .55em);top:.5em;width:2.3em;height:auto;aspect-ratio:150/110;stroke-width:2.1}
 .mgn-pill-wrap{position:relative;margin-top:clamp(8px,1.2cqi,18px);align-self:flex-end;margin-right:6%}
-.mgn-pill{position:relative;display:inline-block;padding:.32em 1.1em .36em;border:1.5px solid currentColor;border-radius:999px;font-size:clamp(12px,1.35cqi,19px);font-weight:400;letter-spacing:.02em;color:var(--fg)}
-.mgn-cover-in .mgn-cover-cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(24px,3cqi,44px);padding:8px 16px;border-radius:6px;background:var(--theme-surface,var(--mgn-pen));color:var(--theme-heading,var(--mgn-paper));box-shadow:inset 0 0 0 1px var(--theme-border,transparent);font-size:1rem;font-weight:500;transition:background .2s}
-.mgn-cover-cta:hover,.mgn-cover-cta:active{background:var(--theme-border,var(--mgn-ink))}
-.mgn-cover-meta{position:absolute;left:clamp(18px,5.2cqi,92px);right:clamp(18px,5.2cqi,92px);bottom:clamp(20px,3cqi,40px);width:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:clamp(8px,2cqi,16px);font-size:12px;letter-spacing:.06em;color:var(--muted)}
+.mgn-pill{position:relative;display:inline-block;padding:.32em 1.1em .36em;border:1.5px solid currentColor;border-radius:999px;font-size:clamp(14px,1.35cqi,19px);font-weight:600;letter-spacing:.02em;color:var(--fg)}
+.mgn-cover-in .mgn-cover-cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(24px,3cqi,44px);padding:8px 16px;border-radius:6px;background:var(--mgn-pen);color:var(--mgn-paper);font-size:1rem;font-weight:500;transition:background .2s}
+.mgn-cover-cta:hover,.mgn-cover-cta:active{background:var(--mgn-ink)}
+.mgn-cover-meta{position:absolute;left:clamp(18px,5.2cqi,92px);right:clamp(18px,5.2cqi,92px);bottom:clamp(20px,3cqi,40px);width:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:clamp(8px,2cqi,16px);font-size:14px;letter-spacing:.06em;color:var(--muted)}
 .mgn-hint{display:flex;align-items:center;gap:6px;font-family:var(--mgn-hand);font-size:clamp(16px,4cqi,22px);letter-spacing:0;color:var(--mgn-pen);white-space:nowrap}
 .mgn-hint svg{width:22px;height:40px;animation:mgn-bob 2.2s ease-in-out infinite}
 @keyframes mgn-bob{0%,100%{transform:translateY(-3px)}50%{transform:translateY(5px)}}
@@ -877,7 +913,7 @@ const CSS = `
 .mgn-edu-list li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:baseline}
 .mgn-edu-list li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--fg);transform:translateY(-3px)}
 .mgn-edu-t{font-weight:500;font-size:clamp(14px,1.2cqi,18px)}
-.mgn-edu-s{font-size:clamp(12px,.98cqi,14px);color:var(--muted);margin-top:3px}
+.mgn-edu-s{font-size:clamp(14px,.98cqi,14px);color:var(--muted);margin-top:3px}
 .mgn-edu-description{max-width:58ch;margin:6px 0 0}
 .mgn-qr-wrap{position:relative;display:grid;grid-template-columns:auto 1fr;gap:clamp(16px,2.4cqi,36px);align-items:center}
 .mgn-qr{position:relative;display:block;width:clamp(120px,13cqi,190px);padding:10px;background:#fff;border-radius:10px;box-shadow:0 18px 40px -22px rgba(0,0,0,.35);transform:rotate(-2deg);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
@@ -887,7 +923,7 @@ const CSS = `
 .mgn-cvnote{position:relative;font-size:clamp(24px,2.6cqi,38px);max-width:7em}
 .mgn-cvnote svg{display:block;width:clamp(60px,6cqi,90px);height:auto;aspect-ratio:90/60;margin:0 0 6px -6px}
 .mgn-langs{margin-top:clamp(40px,5cqi,80px)}
-.mgn-langs h3{font-family:var(--mgn-display);font-weight:400;font-size:clamp(30px,3.6cqi,56px);margin:0 0 clamp(14px,1.8cqi,24px);color:var(--fg)}
+.mgn-langs h3{font-family:var(--mgn-display);font-weight:500;font-size:clamp(30px,3.6cqi,56px);margin:0 0 clamp(14px,1.8cqi,24px);color:var(--fg)}
 .mgn-lang{display:grid;grid-template-columns:6.5em 3.5em minmax(0,1fr);align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--rule);font-size:clamp(13px,1.05cqi,15px)}
 .mgn-lang b{font-weight:500}
 .mgn-lang svg{width:100%;height:16px;overflow:visible}
@@ -918,28 +954,99 @@ const CSS = `
 .mgn-deal-note{position:relative;font-size:clamp(20px,2.1cqi,30px);max-width:12em;text-align:right;transform:rotate(-3deg);margin-top:.6em}
 .mgn-projects-empty{max-width:1500px;margin:0 auto}
 .mgn-projects-empty .mgn-p{max-width:50ch;margin:clamp(16px,2cqi,28px) 0 0}
-.mgn-projects-list{max-width:1280px;margin:0 auto}
-.mgn-project-entry{border-top:1px solid var(--rule);margin-top:clamp(30px,4cqi,62px);padding-top:clamp(20px,2.5cqi,38px)}
-.mgn-project-kind{margin:0 0 8px;font-size:clamp(13px,1.1cqi,16px);color:var(--muted)}
-.mgn-project-name{font-size:clamp(32px,4.5cqi,68px);line-height:1.1;margin:0}
-.mgn-project-entry .mgn-p{max-width:62ch;margin:12px 0 0}
-.mgn-preview-deal{margin-top:clamp(20px,3cqi,40px)}
-.mgn-project-previews{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2cqi,32px);list-style:none;margin:0;padding:0}
-/* Keep keyboard targets in their reading positions while the deck has focus. */
-.mgn-project-previews:has(a:focus-visible)>li{transform:none!important}
-.mgn-project-preview>a{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--rule);border-radius:8px;background:var(--theme-surface,var(--mgn-night))}
-.mgn-project-preview img{object-fit:contain}
-.mgn-project-preview figcaption{margin-top:9px;font-size:clamp(14px,1.2cqi,17px);font-weight:500}
-.mgn-project-preview figure{margin:0}
-@media ${PREVIEW_DEAL_DESKTOP} and (prefers-reduced-motion:no-preference){
-  .mgn-preview-deal::after{content:"";display:block;height:clamp(360px,58svh,540px)}
-  .mgn-project-previews{position:sticky;top:76px;width:min(100%,calc((100svh - 170px) * 16 / 9));margin-inline:auto}
+.mgn-projects-list{max-width:1500px;margin:0 auto}
+.mgn-projects-list-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.mgn-projects-list-note{margin:0;max-width:34ch;font-size:clamp(.9375rem,1.05cqi,1.0625rem);line-height:1.55;color:color-mix(in oklab,var(--fg) 74%,transparent)}
+.mgn-project-entries{display:grid;gap:clamp(40px,5.2cqi,72px);margin-top:clamp(32px,4cqi,56px)}
+.mgn-project-entry{display:grid;grid-template-columns:minmax(260px,.68fr) minmax(0,1.32fr);gap:clamp(24px,4.5cqi,64px);align-items:start;border-top:1px solid var(--rule);padding-top:clamp(28px,3.6cqi,48px)}
+.mgn-project-entry[data-media=false]{grid-template-columns:minmax(0,1fr)}
+.mgn-project-meta{min-width:0}
+.mgn-project-kicker{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:.875rem;font-weight:500;line-height:1.4;color:color-mix(in oklab,var(--fg) 72%,transparent)}
+.mgn-project-num{font-variant-numeric:tabular-nums;color:var(--mgn-pen)}
+.mgn-project-name{font-size:clamp(2rem,3.1cqi,3.125rem);line-height:1.08;letter-spacing:-.015em;margin:0;color:var(--theme-heading,var(--fg))}
+.mgn-project-entry .mgn-p{max-width:48ch;margin:16px 0 0;font-size:clamp(1rem,1.1cqi,1.125rem);line-height:1.65;color:var(--fg)}
+.mgn-project-facts{list-style:none;margin:24px 0 0;padding:0;border-top:1px solid var(--rule);max-width:44ch}
+.mgn-project-facts li{padding:11px 0;border-bottom:1px solid var(--rule);font-size:.9375rem;line-height:1.45;color:color-mix(in oklab,var(--fg) 84%,transparent)}
+.mgn-project-action{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:24px;padding:10px 18px;border:1px solid color-mix(in oklab,var(--fg) 28%,transparent);border-radius:8px;font-size:.9375rem;font-weight:500;color:var(--theme-heading,var(--fg));transition:transform 150ms cubic-bezier(.2,.8,.2,1),border-color 150ms cubic-bezier(.2,.8,.2,1),background-color 150ms cubic-bezier(.2,.8,.2,1)}
+.mgn-project-action svg{width:16px;height:16px;flex:none;transition:transform 150ms cubic-bezier(.2,.8,.2,1)}
+.mgn-project-media{min-width:0;width:100%}
+
+/* software live app-frame preview */
+.mgn-app-frame{border:1px solid color-mix(in oklab,var(--fg) 18%,transparent);border-radius:12px;overflow:hidden;background:color-mix(in oklab,var(--fg) 4%,var(--theme-page,#1b1c20));color:var(--fg)}
+.mgn-app-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--rule);background:color-mix(in oklab,var(--fg) 5%,transparent)}
+.mgn-app-bar-left{display:flex;align-items:center;gap:10px;min-width:0}
+.mgn-app-dots{display:flex;gap:6px;flex:none}
+.mgn-app-dots span{width:8px;height:8px;border-radius:50%;background:color-mix(in oklab,var(--fg) 24%,transparent)}
+.mgn-app-brand{font-size:.875rem;font-weight:600;color:var(--theme-heading,var(--fg));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mgn-app-context{font-size:.8125rem;color:color-mix(in oklab,var(--fg) 70%,transparent);white-space:nowrap}
+.mgn-app-body{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+.mgn-app-pane{padding:18px;min-width:0}
+.mgn-app-pane+.mgn-app-pane{border-left:1px solid var(--rule)}
+.mgn-app-label{margin:0 0 12px;font-size:.8125rem;font-weight:500;color:color-mix(in oklab,var(--fg) 68%,transparent)}
+.mgn-app-lessons{display:grid;gap:8px}
+.mgn-app-lesson{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;min-height:44px;padding:10px 12px;border:1px solid transparent;border-radius:8px;text-align:left;background:transparent;transition:background-color 150ms cubic-bezier(.2,.8,.2,1),border-color 150ms cubic-bezier(.2,.8,.2,1),transform 120ms cubic-bezier(.2,.8,.2,1)}
+.mgn-app-lesson[aria-pressed=true]{background:color-mix(in oklab,var(--fg) 9%,transparent);border-color:color-mix(in oklab,var(--fg) 22%,transparent)}
+.mgn-app-lesson-tag{font-size:.8125rem;color:color-mix(in oklab,var(--fg) 68%,transparent)}
+.mgn-app-lesson-title{font-size:.9375rem;font-weight:500;line-height:1.35;color:var(--theme-heading,var(--fg))}
+.mgn-app-lesson-topic{font-size:.8125rem;line-height:1.4;color:color-mix(in oklab,var(--fg) 70%,transparent)}
+.mgn-app-question{margin:0 0 14px;font-size:1rem;font-weight:500;line-height:1.5;color:var(--theme-heading,var(--fg))}
+.mgn-app-options{display:grid;gap:8px}
+.mgn-app-option{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--rule);border-radius:8px;text-align:left;font-size:.9375rem;line-height:1.4;color:var(--fg);background:color-mix(in oklab,var(--fg) 3%,transparent);transition:background-color 150ms cubic-bezier(.2,.8,.2,1),border-color 150ms cubic-bezier(.2,.8,.2,1),transform 120ms cubic-bezier(.2,.8,.2,1)}
+.mgn-app-option[data-state=correct]{border-color:#4fa876;background:color-mix(in oklab,#4fa876 16%,transparent);color:var(--theme-heading,var(--fg))}
+.mgn-app-option[data-state=wrong]{border-color:#d4706a;background:color-mix(in oklab,#d4706a 14%,transparent)}
+.mgn-app-badge{flex:none;font-size:.8125rem;font-weight:600}
+.mgn-app-feedback{margin:14px 0 0;min-height:2.4em;font-size:.875rem;line-height:1.5;color:color-mix(in oklab,var(--fg) 78%,transparent)}
+
+/* uniform preview card grid */
+.mgn-project-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;list-style:none;margin:0;padding:0}
+.mgn-project-previews>li{display:flex;min-width:0}
+.mgn-preview-card{display:flex;flex-direction:column;width:100%;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:color-mix(in oklab,var(--fg) 4%,transparent);text-align:left;transition:transform 180ms cubic-bezier(.2,.8,.2,1),border-color 180ms cubic-bezier(.2,.8,.2,1),background-color 180ms cubic-bezier(.2,.8,.2,1),box-shadow 180ms cubic-bezier(.2,.8,.2,1)}
+.mgn-preview-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--theme-page,#18191d)}
+.mgn-preview-frame img{object-fit:cover;transition:transform 600ms cubic-bezier(.2,.8,.2,1)}
+.mgn-preview-body{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:14px 16px;border-top:1px solid var(--rule)}
+.mgn-preview-title{font-size:1rem;font-weight:500;line-height:1.35;color:var(--theme-heading,var(--fg));text-decoration:underline;text-decoration-color:transparent;text-underline-offset:4px;transition:text-decoration-color 150ms cubic-bezier(.2,.8,.2,1)}
+.mgn-preview-action{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:.8125rem;font-weight:500;color:color-mix(in oklab,var(--fg) 72%,transparent)}
+.mgn-preview-action svg{width:14px;height:14px;transition:transform 150ms cubic-bezier(.2,.8,.2,1)}
+
+@media (hover:hover) and (pointer:fine){
+  .mgn-preview-card:hover{transform:translateY(-2px);border-color:color-mix(in oklab,var(--fg) 32%,transparent);background:color-mix(in oklab,var(--fg) 7%,transparent);box-shadow:0 18px 24px -18px rgba(0,0,0,.45)}
+  .mgn-preview-card:hover .mgn-preview-frame img{transform:scale(1.03)}
+  .mgn-preview-card:hover .mgn-preview-title{text-decoration-color:currentColor}
+  .mgn-preview-card:hover .mgn-preview-action{color:var(--theme-heading,var(--fg))}
+  .mgn-preview-card:hover .mgn-preview-action svg{transform:translateX(3px)}
+  .mgn-preview-card:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
+  .mgn-project-action:hover{transform:translateY(-1px);border-color:color-mix(in oklab,var(--fg) 48%,transparent);background:color-mix(in oklab,var(--fg) 8%,transparent)}
+  .mgn-project-action:hover svg{transform:translateX(3px)}
+  .mgn-project-action:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
+  .mgn-app-lesson:hover,.mgn-app-option:hover{border-color:color-mix(in oklab,var(--fg) 30%,transparent);background:color-mix(in oklab,var(--fg) 8%,transparent)}
+  .mgn-app-lesson:active,.mgn-app-option:active{transform:scale(.99);transition-duration:90ms}
 }
-@media (hover:hover) and (prefers-reduced-motion:no-preference){
-  .mgn-project-preview>a{transition:transform .4s cubic-bezier(.2,.9,.2,1.2)}
-  .mgn-project-preview>a:hover{transform:translateY(-5px)}
+@container (max-width:960px){
+  .mgn-project-entry{grid-template-columns:minmax(0,1fr);gap:24px}
 }
-@container (max-width:640px){.mgn-project-previews{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:640px){
+  .mgn-app-body{grid-template-columns:minmax(0,1fr)}
+  .mgn-app-pane+.mgn-app-pane{border-left:0;border-top:1px solid var(--rule)}
+  .mgn-project-previews{grid-template-columns:minmax(0,1fr);gap:16px}
+}
+
+/* slide preview lightbox (portaled to body) */
+.mgn-lightbox{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:clamp(16px,3vw,36px);background:rgba(12,14,18,.86);color:#f1f4f6;font-family:var(--font-geist-sans),'Segoe UI',sans-serif}
+.mgn-lightbox-dialog{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(100%,1120px);max-height:100%;border:1px solid rgba(241,244,246,.16);border-radius:14px;overflow:hidden;background:#16191e}
+.mgn-lightbox-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 16px;border-bottom:1px solid rgba(241,244,246,.12)}
+.mgn-lightbox-title-wrap{display:flex;align-items:baseline;gap:10px;min-width:0}
+.mgn-lightbox-title{margin:0;font-size:1rem;font-weight:600;line-height:1.3;color:#f1f4f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mgn-lightbox-count{font-size:.8125rem;font-variant-numeric:tabular-nums;color:rgba(241,244,246,.68);flex:none}
+.mgn-lightbox-stage{position:relative;width:100%;aspect-ratio:16/9;max-height:min(70svh,640px);background:#0d0f12}
+.mgn-lightbox-stage img{object-fit:contain}
+.mgn-lightbox-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid rgba(241,244,246,.12)}
+.mgn-lightbox-nav{display:flex;align-items:center;gap:8px}
+.mgn-lightbox-btn,.mgn-lightbox-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid rgba(241,244,246,.22);border-radius:8px;background:rgba(241,244,246,.04);color:#f1f4f6;font-size:.875rem;font-weight:500;text-decoration:none;cursor:pointer;transition:transform 150ms cubic-bezier(.2,.8,.2,1),background-color 150ms cubic-bezier(.2,.8,.2,1),border-color 150ms cubic-bezier(.2,.8,.2,1)}
+.mgn-lightbox-btn:focus-visible,.mgn-lightbox-link:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+@media (hover:hover) and (pointer:fine){
+  .mgn-lightbox-btn:hover,.mgn-lightbox-link:hover{transform:translateY(-1px);background:rgba(241,244,246,.12);border-color:rgba(241,244,246,.38)}
+  .mgn-lightbox-btn:active,.mgn-lightbox-link:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
+}
 .mgn-row{position:relative;flex:1;display:flex;justify-content:center;align-items:center;gap:clamp(14px,2.4cqi,40px);flex-wrap:nowrap;min-height:0}
 .mgn-card{position:relative;flex:none;width:clamp(78px,14.2cqi,210px);display:flex;flex-direction:column;align-items:center;will-change:transform}
 .mgn-card>button{display:block;width:100%;border-radius:16%/7.4%;transition:transform .45s cubic-bezier(.2,.9,.2,1.2)}
@@ -952,7 +1059,7 @@ const CSS = `
 /* phone */
 .mgn-phone{position:relative;width:100%;aspect-ratio:9/19.5;container-type:inline-size}
 .mgn-phone-body{position:absolute;inset:0;border-radius:15cqw;background:#121214;padding:3.4cqw;box-shadow:0 0 0 .7cqw #3a3a3f inset,0 40px 70px -30px rgba(0,0,0,.55),0 14px 24px -14px rgba(0,0,0,.4)}
-.mgn-screen{position:relative;width:100%;height:100%;border-radius:12cqw;overflow:hidden;background:#f7f6f3;color:#18181a;font-family:var(--mgn-body);font-weight:400;line-height:1.2;isolation:isolate}
+.mgn-screen{position:relative;width:100%;height:100%;border-radius:12cqw;overflow:hidden;background:#f7f6f3;color:#18181a;font-family:var(--mgn-body);font-weight:600;line-height:1.2;isolation:isolate}
 .mgn-island{position:absolute;left:50%;top:2.6cqw;width:28cqw;height:8cqw;border-radius:99px;background:#0b0b0c;transform:translateX(-50%);z-index:5}
 .mgn-status{position:absolute;left:0;right:0;top:0;height:13cqw;display:flex;justify-content:space-between;align-items:center;padding:1cqw 9cqw 0;font-size:4.2cqw;font-weight:600;z-index:4}
 .mgn-status i{display:flex;gap:1.4cqw;align-items:center}
@@ -978,7 +1085,7 @@ const CSS = `
 .mgn-stats{display:flex;flex-wrap:wrap;gap:clamp(18px,3cqi,44px);margin-top:clamp(26px,3cqi,44px)}
 .mgn-stat{display:flex;align-items:center;gap:12px;max-width:15em}
 .mgn-stat-n{font-size:clamp(30px,3.4cqi,52px);padding:.06em .3em;white-space:nowrap}
-.mgn-stat-l{font-size:clamp(12px,.95cqi,14px);line-height:1.45;color:var(--muted)}
+.mgn-stat-l{font-size:clamp(14px,.95cqi,14px);line-height:1.45;color:var(--muted)}
 .mgn-visit{display:inline-flex;align-items:center;gap:8px;margin-top:clamp(22px,2.6cqi,36px);font-family:var(--mgn-hand);font-size:clamp(20px,2cqi,28px);color:var(--mgn-pen)}
 .mgn-visit svg{width:34px;height:16px;transition:transform .3s}
 .mgn-visit:hover svg{transform:translateX(6px)}
@@ -1028,9 +1135,9 @@ const CSS = `
 .mgn-links a .mgn-draw{stroke-dashoffset:1;transition:stroke-dashoffset .45s cubic-bezier(.6,0,.2,1)}
 .mgn-links a:hover .mgn-draw,.mgn-links a:focus-visible .mgn-draw{stroke-dashoffset:0}
 .mgn-letter{font-size:clamp(21px,2.05cqi,30px);line-height:1.22;max-width:21em;justify-self:end}
-.mgn-letter p{margin:0 0 .8em;color:var(--theme-body,inherit)}
+.mgn-letter p{margin:0 0 .8em}
 .mgn-signature{position:relative;display:inline-block;font-size:1.5em;margin-top:.2em;transform:rotate(-4deg)}
-.mgn-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;padding-top:clamp(36px,5cqi,70px);margin-top:clamp(36px,5cqi,70px);border-top:1px solid var(--rule);font-size:12px;letter-spacing:.06em;color:var(--muted);max-width:1500px;margin-left:auto;margin-right:auto}
+.mgn-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;padding-top:clamp(36px,5cqi,70px);margin-top:clamp(36px,5cqi,70px);border-top:1px solid var(--rule);font-size:14px;letter-spacing:.06em;color:var(--muted);max-width:1500px;margin-left:auto;margin-right:auto}
 .mgn-foot button{font-family:var(--mgn-hand);font-size:21px;letter-spacing:0;color:var(--mgn-pen);display:flex;align-items:center;gap:6px}
 
 @container (max-width:860px){
@@ -1051,8 +1158,8 @@ const CSS = `
 }
 @container (max-width:700px){.mgn-bar-name{display:none}}
 @container (max-width:640px){
-  .mgn-sheet:is([data-sheet=hello],[data-sheet=education],[data-sheet=skills],[data-sheet=facts],[data-sheet=thanks]){min-height:0;padding-block:76px 48px}
-  .mgn-two{gap:16px}
+  .mgn-sheet:is([data-sheet=hello],[data-sheet=education],[data-sheet=skills],[data-sheet=projects],[data-sheet=facts],[data-sheet=thanks]){min-height:0;padding-block:76px 48px}
+  .mgn-two{gap:24px}
   .mgn-traits{max-width:300px}
   .mgn-thanks{min-height:0}
 }
@@ -1081,7 +1188,8 @@ const CSS = `
   .mgn-deal-stage{position:relative;height:auto;min-height:var(--mgn-h)}
   .mgn-hint svg,.mgn-fact:hover svg,.mgn-note-swap{animation:none}
   .mgn-index,.mgn-index[data-open=true]{transition:none}
-  .mgn-portrait-img img,.mgn-tool,.mgn-card>button,.mgn-qr{transition:none}
+  .mgn-portrait-img img,.mgn-tool,.mgn-card>button,.mgn-qr,.mgn-preview-card,.mgn-preview-frame img,.mgn-preview-action svg,.mgn-project-action,.mgn-project-action svg,.mgn-app-lesson,.mgn-app-option,.mgn-lightbox-btn,.mgn-lightbox-link{transition:none}
+  .mgn-preview-card:hover,.mgn-preview-card:active,.mgn-preview-card:hover .mgn-preview-frame img,.mgn-preview-card:hover .mgn-preview-action svg,.mgn-project-action:hover,.mgn-project-action:active,.mgn-project-action:hover svg,.mgn-lightbox-btn:hover,.mgn-lightbox-link:hover{transform:none}
 }
 `
 
@@ -1591,7 +1699,7 @@ function Cover({ info, title, name, role, year, location, docLabel, inkTrail, sc
   workLabel: string; onWork?: () => void
 }) {
   const chars = Array.from(title)
-  let orbitAt = title.toLowerCase().lastIndexOf("o")
+  let orbitAt = title.toLowerCase().lastIndexOf("0")
   if (orbitAt < 0) orbitAt = chars.length - 1
   const sparkle = React.useMemo(() => sparklePath(0, 0, 13), [])
   const heart = React.useMemo(() => heartPath(0, 0, 13), [])
@@ -1708,12 +1816,6 @@ function Cover({ info, title, name, role, year, location, docLabel, inkTrail, sc
             <PenMark kind="oval" seed={9} padX={12} padY={9} />
           </span>
         </div>
-        {onWork && (
-          <button type="button" className="mgn-cover-cta" onClick={onWork}>
-            {workLabel}
-            <span aria-hidden="true">↓</span>
-          </button>
-        )}
       </div>
       <div className="mgn-cover-meta">
         <span>
@@ -1879,7 +1981,7 @@ function Skills({ info, tools, toolNote, intro, skills, books, booksNote, toolki
                 <button
                   key={i}
                   className="mgn-tool"
-                  style={{ background: `var(--theme-surface, ${t.bg})`, color: `var(--theme-heading, ${t.fg})` }}
+                  style={{ background: t.bg, color: t.fg }}
                   data-on={on === i}
                   aria-label={t.name}
                   onPointerEnter={() => setOn(i)}
@@ -1933,40 +2035,310 @@ function Skills({ info, tools, toolNote, intro, skills, books, booksNote, toolki
   )
 }
 
-function ProjectList({ info, projects, labels }: { info: SheetInfo; projects: MgnProject[]; labels: MgnLabels }) {
+function AppPreviewFrame({ preview, labels }: { preview: MgnProjectAppPreview; labels: MgnLabels }) {
+  const [lessonIdx, setLessonIdx] = React.useState(0)
+  const [selectedOption, setSelectedOption] = React.useState<number | null>(null)
+  const current = preview.lessons[lessonIdx] ?? preview.lessons[0]
+
+  if (!current) return null
+
+  const picked = selectedOption !== null ? current.options[selectedOption] : null
+
+  return (
+    <div className="mgn-app-frame">
+      <div className="mgn-app-bar">
+        <div className="mgn-app-bar-left">
+          <span className="mgn-app-dots" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+          <span className="mgn-app-brand">{preview.brand}</span>
+        </div>
+        <span className="mgn-app-context">{preview.context}</span>
+      </div>
+      <div className="mgn-app-body">
+        <div className="mgn-app-pane">
+          <p className="mgn-app-label">{preview.lessonsLabel}</p>
+          <div className="mgn-app-lessons">
+            {preview.lessons.map((lesson, idx) => (
+              <button
+                key={lesson.title}
+                type="button"
+                className="mgn-app-lesson"
+                aria-pressed={idx === lessonIdx}
+                onClick={() => {
+                  setLessonIdx(idx)
+                  setSelectedOption(null)
+                }}
+              >
+                <span className="mgn-app-lesson-tag">{lesson.tag}</span>
+                <span className="mgn-app-lesson-title">{lesson.title}</span>
+                <span className="mgn-app-lesson-topic">{lesson.topic}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mgn-app-pane">
+          <p className="mgn-app-label">{preview.practiceLabel}</p>
+          <p className="mgn-app-question">{current.question}</p>
+          <div className="mgn-app-options">
+            {current.options.map((opt, idx) => {
+              const isSelected = selectedOption === idx
+              const state = isSelected ? (opt.correct ? "correct" : "wrong") : undefined
+              return (
+                <button
+                  key={opt.text}
+                  type="button"
+                  className="mgn-app-option"
+                  data-state={state}
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedOption(idx)}
+                >
+                  <span>{opt.text}</span>
+                  {isSelected && (
+                    <span className="mgn-app-badge">
+                      {opt.correct ? labels.correctAnswer : labels.tryAgainAnswer}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mgn-app-feedback" aria-live="polite">
+            {picked ? (picked.correct ? current.feedback : labels.tryAgainAnswer) : labels.selectAnswerHint}
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PreviewLightbox({
+  items,
+  index,
+  labels,
+  onSelect,
+  onClose,
+}: {
+  items: MgnProjectPreview[]
+  index: number
+  labels: MgnLabels
+  onSelect: (nextIndex: number) => void
+  onClose: () => void
+}) {
+  const closeRef = React.useRef<HTMLButtonElement>(null)
+  const titleId = React.useId()
+  const item = items[index]
+
+  React.useEffect(() => {
+    closeRef.current?.focus({ preventScroll: true })
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
+  }, [])
+
+  React.useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        onClose()
+      } else if (items.length > 1 && event.key === "ArrowLeft") {
+        event.preventDefault()
+        onSelect((index - 1 + items.length) % items.length)
+      } else if (items.length > 1 && event.key === "ArrowRight") {
+        event.preventDefault()
+        onSelect((index + 1) % items.length)
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [index, items.length, onClose, onSelect])
+
+  const handleDialogKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Tab") return
+    const focusables = event.currentTarget.querySelectorAll<HTMLElement>("button, a[href]")
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    if (!first || !last) return
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
+  if (!item || typeof document === "undefined") return null
+
+  return createPortal(
+    <div
+      className="mgn-lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="mgn-lightbox-dialog" onKeyDown={handleDialogKey}>
+        <div className="mgn-lightbox-head">
+          <div className="mgn-lightbox-title-wrap">
+            <h3 id={titleId} className="mgn-lightbox-title">{item.title}</h3>
+            {items.length > 1 && (
+              <span className="mgn-lightbox-count">
+                {index + 1} / {items.length}
+              </span>
+            )}
+          </div>
+          <button ref={closeRef} type="button" className="mgn-lightbox-btn" onClick={onClose} aria-label={labels.closePreview}>
+            {labels.close}
+          </button>
+        </div>
+        <div className="mgn-lightbox-stage">
+          <Image src={item.src} alt={item.alt} fill sizes="92vw" priority />
+        </div>
+        <div className="mgn-lightbox-foot">
+          <div className="mgn-lightbox-nav">
+            {items.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="mgn-lightbox-btn"
+                  onClick={() => onSelect((index - 1 + items.length) % items.length)}
+                  aria-label={labels.prevPreview}
+                >
+                  ← {labels.prevPreview}
+                </button>
+                <button
+                  type="button"
+                  className="mgn-lightbox-btn"
+                  onClick={() => onSelect((index + 1) % items.length)}
+                  aria-label={labels.nextPreview}
+                >
+                  {labels.nextPreview} →
+                </button>
+              </>
+            )}
+          </div>
+          <a className="mgn-lightbox-link" href={item.src} target="_blank" rel="noreferrer">
+            {labels.openOriginal}
+          </a>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+function ProjectList({ info, projects, note, labels }: { info: SheetInfo; projects: MgnProject[]; note?: string; labels: MgnLabels }) {
+  const [lightbox, setLightbox] = React.useState<{ items: MgnProjectPreview[]; index: number } | null>(null)
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null)
+
+  const closeLightbox = React.useCallback(() => {
+    setLightbox(null)
+    window.requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }))
+  }, [])
+
   return (
     <Sheet info={info}>
       <div className="mgn-projects-list">
-        <Heading text={labels.projectsHeading} seed={14} />
-        {projects.map((project, i) => (
-          <article className="mgn-project-entry" key={project.name}>
-            {project.kind && <p className="mgn-project-kind">{project.kind}</p>}
-            <h3 className="mgn-display mgn-project-name">{project.name}</h3>
-            <p className="mgn-p" data-ink><Marked text={project.summary} seed={200 + i * 11} /></p>
-            {project.previews && project.previews.length > 0 && (
-              <div className="mgn-preview-deal">
-                <ul className="mgn-project-previews">
-                  {project.previews.map(({ title, src, alt }) => (
-                    <li key={title}>
-                      <figure className="mgn-project-preview">
-                        <a href={src} target="_blank" rel="noreferrer" aria-label={`${labels.viewPreview} ${title}`}>
-                          <Image src={src} alt={alt} fill sizes="(max-width: 640px) 90vw, (max-width: 1440px) 45vw, 624px" />
-                        </a>
-                        <figcaption>{title}</figcaption>
-                      </figure>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {project.href && (
-              <a className="mgn-visit" href={project.href} target="_blank" rel="noreferrer">
-                {labels.visitProject}
-              </a>
-            )}
-          </article>
-        ))}
+        <div className="mgn-projects-list-head">
+          <Heading text={labels.projectsHeading} seed={14} />
+          {note && <p className="mgn-projects-list-note">{note}</p>}
+        </div>
+        <div className="mgn-project-entries">
+          {projects.map((project, i) => {
+            const hasPreviews = Boolean(project.previews && project.previews.length > 0)
+            const hasApp = Boolean(project.appPreview)
+            const hasMedia = hasPreviews || hasApp
+
+            return (
+              <article className="mgn-project-entry" data-media={hasMedia} key={project.name}>
+                <div className="mgn-project-meta">
+                  <p className="mgn-project-kicker">
+                    <span className="mgn-project-num">{pad2(i + 1)}</span>
+                    {project.kind && <span>· {project.kind}</span>}
+                    {project.year && <span>· {project.year}</span>}
+                  </p>
+                  <h3 className="mgn-display mgn-project-name">{project.name}</h3>
+                  <p className="mgn-p" data-ink>
+                    <Marked text={project.summary} seed={200 + i * 11} />
+                  </p>
+                  {project.highlights && project.highlights.length > 0 && (
+                    <ul className="mgn-project-facts">
+                      {project.highlights.map((fact) => (
+                        <li key={fact}>{fact}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {project.href && (
+                    <a className="mgn-project-action" href={project.href} target="_blank" rel="noreferrer">
+                      <span>{labels.visitProject}</span>
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 8h10M9 4l4 4-4 4" />
+                      </svg>
+                    </a>
+                  )}
+                </div>
+
+                {hasMedia && (
+                  <div className="mgn-project-media">
+                    {project.appPreview && <AppPreviewFrame preview={project.appPreview} labels={labels} />}
+                    {project.previews && project.previews.length > 0 && (
+                      <ul className="mgn-project-previews">
+                        {project.previews.map((item, idx) => (
+                          <li key={item.title}>
+                            <button
+                              type="button"
+                              className="mgn-preview-card"
+                              aria-label={`${labels.viewPreview} ${item.title}`}
+                              onClick={(event) => {
+                                triggerRef.current = event.currentTarget
+                                setLightbox({ items: project.previews!, index: idx })
+                              }}
+                            >
+                              <span className="mgn-preview-frame">
+                                <Image
+                                  src={item.src}
+                                  alt={item.alt}
+                                  fill
+                                  sizes="(max-width: 640px) 92vw, (max-width: 960px) 46vw, 480px"
+                                />
+                              </span>
+                              <span className="mgn-preview-body">
+                                <span className="mgn-preview-title">{item.title}</span>
+                                <span className="mgn-preview-action" aria-hidden="true">
+                                  <span>{labels.previewAction}</span>
+                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 8h10M9 4l4 4-4 4" />
+                                  </svg>
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </div>
       </div>
+      {lightbox && (
+        <PreviewLightbox
+          items={lightbox.items}
+          index={lightbox.index}
+          labels={labels}
+          onSelect={(nextIndex) => setLightbox((prev) => (prev ? { ...prev, index: nextIndex } : null))}
+          onClose={closeLightbox}
+        />
+      )}
     </Sheet>
   )
 }
@@ -2361,7 +2733,7 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
   const labels = LABELS[locale]
   const cvUrl = props.cvUrl === undefined ? DEFAULTS.cvUrl : props.cvUrl
   const signature = props.signature ?? name
-  const colors = { paper: "#ecebe7", night: "#2b2b2e", ink: "#242426", pen: "#4f46a5", ...props.colors }
+  const colors = { paper: "#ecebe7", night: "#2b2b2e", ink: "#242426", pen: "#7d84ef", ...props.colors }
   const fonts = props.fonts || {}
   const fontHref = fonts.href === undefined ? DEFAULT_FONT : fonts.href
   const rootRef = React.useRef(null as HTMLDivElement | null)
@@ -2580,37 +2952,6 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
       })
     })
 
-    mm.add({ motion: "(prefers-reduced-motion: no-preference)", desktop: PREVIEW_DEAL_DESKTOP }, ({ conditions }) => {
-      if (!conditions?.motion) return
-      q(".mgn-preview-deal").forEach((track) => {
-        const grid = track.querySelector<HTMLElement>(".mgn-project-previews")
-        if (!grid) return
-        const cards = Array.from(grid.querySelectorAll("li"))
-        if (conditions.desktop) {
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: track,
-              start: () => `top ${getComputedStyle(grid).top}`,
-              end: () => "+=" + (track.offsetHeight - grid.offsetHeight),
-              scrub: 0.7,
-              invalidateOnRefresh: true,
-            },
-          })
-          dealFromPile(tl, cards)
-          tl.to({}, { duration: 0.4 })
-        } else {
-          cards.forEach((card, i) => gsap.fromTo(
-            card,
-            { y: 28, rotation: i % 2 ? 3 : -3, scale: 0.96 },
-            {
-              y: 0, rotation: 0, scale: 1, ease: "power2.out",
-              scrollTrigger: { trigger: card, start: "top 94%", end: "top 65%", scrub: 0.4 },
-            },
-          ))
-        }
-      })
-    })
-
     let t = 0
     const refresh = () => {
       window.clearTimeout(t)
@@ -2630,10 +2971,10 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
 
   const style = {
     "--mgn-paper": `var(--theme-page, ${colors.paper})`,
-    "--mgn-night": `var(--theme-page, ${colors.night})`,
+    "--mgn-night": colors.night,
     "--mgn-ink": `var(--theme-body, ${colors.ink})`,
-    "--mgn-pen": `var(--theme-heading, ${colors.pen})`,
-    "--mgn-pen-night": `var(--theme-heading, ${props.colors?.pen ?? "#b1adff"})`,
+    "--mgn-pen": colors.pen,
+    "--mgn-pen-night": props.colors?.pen ?? "#b1adff",
     "--mgn-h": height,
     "--mgn-portrait-position": portraitPosition,
     "--mgn-display": fonts.display || "'DM Serif Display', 'Bodoni 72', Didot, Georgia, serif",
@@ -2663,7 +3004,7 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
             return <Skills key={info.id} info={info} tools={tools} toolNote={toolNote} intro={skillsIntro} skills={skills} books={books} booksNote={booksNote} toolkitNote={labels.toolkitNote} />
           case "projects":
             if (projectsLayout === "list" && projects.length) {
-              return <ProjectList key={info.id} info={info} projects={projects} labels={labels} />
+              return <ProjectList key={info.id} info={info} projects={projects} note={props.projectsNote} labels={labels} />
             }
             return <Deal key={info.id} info={info} projects={projects} note={projectsNote} emptyMessage={projectsEmptyMessage} labels={labels} onOpen={(k) => jump("case-" + k)} />
           case "cases":

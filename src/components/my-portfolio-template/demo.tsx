@@ -54,17 +54,72 @@ export default function Demo() {
       ]}
       books={[]}
       projectsLayout="list"
+      projectsNote="Các sản phẩm web và học liệu tôi xây dựng phục vụ giảng dạy môn Tin học bậc THCS."
       projects={[
         {
           name: "Cùng học Tin",
           kind: "Website học Tin học",
-          summary: "Tôi xây dựng Cùng học Tin để học sinh có thể học môn Tin học, làm bài tập và làm bài kiểm tra trực tuyến.",
+          summary: "Tôi xây dựng Cùng học Tin để học sinh THCS tự học bài mới, làm bài tập thực hành và làm bài kiểm tra trực tuyến môn Tin học.",
+          highlights: [
+            "Dành cho học sinh Tin học khối 6–9",
+            "Bài học bám sát chương trình trên lớp",
+            "Bài tập luyện tập và kiểm tra trực tuyến",
+          ],
+          appPreview: {
+            brand: "Cùng học Tin",
+            context: "Tin học THCS · Khối 6–9",
+            lessonsLabel: "Chủ đề học tập",
+            practiceLabel: "Câu hỏi luyện tập nhanh",
+            lessons: [
+              {
+                tag: "Khối 6",
+                title: "Thông tin và dữ liệu",
+                topic: "Đơn vị đo dung lượng lưu trữ",
+                question: "Trong tin học, đơn vị cơ bản dùng để đo dung lượng lưu trữ dữ liệu là gì?",
+                options: [
+                  { text: "Byte (B)", correct: true },
+                  { text: "Hertz (Hz)" },
+                  { text: "Pixel (px)" },
+                ],
+                feedback: "1 Byte gồm 8 bit, là đơn vị cơ bản để đo dung lượng lưu trữ dữ liệu.",
+              },
+              {
+                tag: "Khối 7",
+                title: "Công thức bảng tính",
+                topic: "Sử dụng hàm tính toán cơ bản",
+                question: "Để tính giá trị trung bình của vùng ô từ B2 đến B6, ta dùng hàm nào?",
+                options: [
+                  { text: "=SUM(B2:B6)" },
+                  { text: "=AVERAGE(B2:B6)", correct: true },
+                  { text: "=MAX(B2:B6)" },
+                ],
+                feedback: "Hàm AVERAGE tính trung bình cộng các giá trị số trong vùng ô đã chọn.",
+              },
+              {
+                tag: "Khối 8",
+                title: "Thuật toán và rẽ nhánh",
+                topic: "Điều khiển luồng thực hiện chương trình",
+                question: "Cấu trúc nào thực hiện một khối lệnh tùy theo điều kiện cho trước đúng hay sai?",
+                options: [
+                  { text: "Cấu trúc tuần tự" },
+                  { text: "Cấu trúc rẽ nhánh", correct: true },
+                  { text: "Cấu trúc lặp vô hạn" },
+                ],
+                feedback: "Cấu trúc rẽ nhánh chọn nhánh xử lý phù hợp dựa trên kết quả kiểm tra điều kiện.",
+              },
+            ],
+          },
           images: [],
         },
         {
           name: "Trò chơi PowerPoint",
           kind: "Học liệu Tin học",
-          summary: "Tôi thiết kế các trò chơi PowerPoint để học sinh vừa học vừa chơi và hào hứng hơn trong tiết Tin học.",
+          summary: "Tôi thiết kế bộ trò chơi tương tác trên PowerPoint để học sinh vừa học vừa chơi, dễ chiếu trực tiếp trên lớp và thay đổi câu hỏi theo từng bài.",
+          highlights: [
+            "4 mẫu trò chơi định dạng 16:9",
+            "Trình chiếu trực tiếp trên PowerPoint",
+            "Dễ thay câu hỏi theo nội dung tiết học",
+          ],
           images: [],
           previews: [
             {
@@ -108,7 +163,7 @@ export default function Demo() {
       ]}
       letter={"Cảm ơn bạn đã ghé qua.\n\nNếu muốn trao đổi về việc dạy Tin học hoặc một sản phẩm công nghệ, bạn có thể gửi email cho tôi."}
       fonts={{
-        href: "https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Playfair+Display:wght@400&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Playfair+Display:wght@600;700&display=swap",
         display: "'Playfair Display', Georgia, serif",
         hand: "'Patrick Hand', 'Segoe Print', 'Segoe UI', cursive",
         body: "var(--font-geist-sans), 'Segoe UI', sans-serif",
