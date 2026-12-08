@@ -14,44 +14,104 @@ export default function Demo() {
       docLabel="Trang cá nhân"
       portrait="/duong-tan-nam.webp"
       portraitPosition="50% 72%"
-      traits={["dnam2810", "Dạy Tin học", "Lập trình", "Khối 6–9"]}
+      traits={["dnam2810", "Dạy Tin học", "Lập trình", "Khối 6–9", "Học sinh giỏi"]}
       greeting="Chào bạn."
-      bio="Tôi là Dương Tấn Nam, thường dùng tên dnam2810 trên mạng. Tôi từng làm lập trình viên và hiện dạy Tin học ở bậc THCS. Tôi dành trang này để giới thiệu công việc của mình và chia sẻ những sản phẩm, học liệu có thể công khai."
+      bio="Tôi là Dương Tấn Nam (dnam2810), từng là lập trình viên và hiện là giáo viên Tin học THCS, dạy các lớp từ 6 đến 9 và bồi dưỡng học sinh giỏi. Tôi mong được đồng hành lâu dài cùng học sinh THCS trong hành trình làm quen với máy tính và tư duy lập trình. Tôi theo đuổi cách dạy “học qua làm”: đi từ ví dụ thực tế, để các em tự thử, sửa lỗi và tạo ra sản phẩm của mình."
       educationIntro="Tôi đến với lớp học sau một chặng làm phần mềm."
+      educationLanes={{ main: "Công nghệ thông tin", branch: "Nghiệp vụ sư phạm" }}
       education={[
         {
-          title: "Lập trình viên",
-          period: "2019–2025",
-          description: "Tôi học cách biến ý tưởng thành những chức năng người khác có thể sử dụng.",
-        },
-        {
           title: "Giáo viên Tin học",
-          period: "Từ tháng 9/2026",
+          period: "Từ 09/2026",
+          summary: "Dạy Tin học khối 6–9 tại trường THCS.",
           place: "Trường THCS Dương Hòa I – Phân hiệu Cát Quế A",
           description: "Tôi dạy từ khối 6 đến khối 9. Việc đứng lớp giúp tôi nhìn lại những khái niệm và thao tác Tin học quen thuộc từ góc độ của học sinh mới bắt đầu.",
         },
+        {
+          title: "Chứng chỉ nghiệp vụ sư phạm",
+          period: "2025",
+          lane: "branch",
+          summary: "Tốt nghiệp loại giỏi, chuẩn bị chuyển sang giảng dạy.",
+          place: "Đại học Sư phạm Hà Nội 2",
+          description: "Tôi được trang bị phương pháp tổ chức lớp học, thiết kế bài giảng và đánh giá học sinh để chuyển từ nghề lập trình sang giảng dạy.",
+        },
+        {
+          title: "Lập trình viên Full stack",
+          period: "2019–2025",
+          summary: "6 năm, hơn 20 dự án phần mềm.",
+          place: "Công ty phần mềm (outsource)",
+          description: "Tôi xây dựng chức năng, sửa lỗi, làm việc nhóm và trao đổi trực tiếp với khách hàng. Công việc dạy tôi chia một yêu cầu lớn thành các bước nhỏ, tìm lỗi có hệ thống và giải thích kỹ thuật bằng ngôn ngữ dễ hiểu. Tôi mang những thói quen đó vào lớp học để dạy học sinh phân tích vấn đề, thử và sửa lỗi.",
+          tags: [".NET", "Angular", "React"],
+        },
+        {
+          title: "Cử nhân Công nghệ thông tin",
+          period: "Tốt nghiệp 2019",
+          summary: "Nền tảng lập trình và tư duy giải quyết vấn đề.",
+          description: "Tôi được học nền tảng về lập trình, cơ sở dữ liệu và tư duy giải quyết vấn đề. Đó là gốc cho cả công việc lập trình lẫn giảng dạy Tin học.",
+        },
       ]}
       cvUrl={null}
-      languages={[]}
-      tools={[
-        { name: "HTML", mark: "HTML", bg: "#a6381a", fg: "#fff", note: "Cấu trúc trang web" },
-        { name: "CSS", mark: "CSS", bg: "#254eaa", fg: "#fff", note: "Trình bày và bố cục trang web" },
-        { name: "JavaScript", mark: "JS", bg: "#f3d54e", fg: "#242426", note: "Tương tác trên trang web" },
-        { name: "Python", mark: "Py", bg: "#275777", fg: "#fff", note: "Ngôn ngữ lập trình" },
-        { name: "Angular", mark: "Ng", bg: "#a12151", fg: "#fff", note: "Khung phát triển ứng dụng web" },
-        { name: "React", mark: "React", bg: "#183744", fg: "#a3eaff", note: "Thư viện xây dựng giao diện" },
-        { name: "PHP", mark: "PHP", bg: "#4e5082", fg: "#fff", note: "Ngôn ngữ lập trình phía máy chủ" },
-        { name: "SQL Server", mark: "SQL", bg: "#50565d", fg: "#fff", note: "Hệ quản trị cơ sở dữ liệu" },
-        { name: "PostgreSQL", mark: "Pg", bg: "#305671", fg: "#fff", note: "Hệ quản trị cơ sở dữ liệu" },
-        { name: "Oracle", mark: "Ora", bg: "#9e2b28", fg: "#fff", note: "Hệ quản trị cơ sở dữ liệu" },
+      qrImage="/zalo-qr.png"
+      cvNote="Quét mã để kết nối Zalo với tôi"
+      languages={[{ name: "Tiếng Anh – Chứng chỉ B1", level: "B1", value: 0.7 }]}
+      techGroups={[
+        {
+          title: "Ngôn ngữ lập trình",
+          description: "Các ngôn ngữ cốt lõi dùng cho web, backend và giảng dạy lập trình.",
+          items: [
+            { name: "TypeScript", icon: "typescript", note: "JavaScript có kiểm soát kiểu dữ liệu" },
+            { name: "JavaScript", icon: "javascript", note: "Tương tác và xử lý phía trình duyệt" },
+            { name: "Python", icon: "python", note: "Ngôn ngữ lập trình và giảng dạy thuật toán" },
+            { name: "C#", icon: "csharp", note: "Phát triển ứng dụng và API trên .NET" },
+            { name: "PHP", icon: "php", note: "Lập trình web phía máy chủ" },
+            { name: "HTML", icon: "html5", note: "Ngôn ngữ đánh dấu cấu trúc trang web" },
+            { name: "CSS", icon: "css3", note: "Trình bày giao diện và bố cục web" },
+          ],
+        },
+        {
+          title: "Framework",
+          description: "Thư viện, framework và môi trường phát triển ứng dụng web.",
+          items: [
+            { name: "React", icon: "react", note: "Thư viện xây dựng giao diện tương tác" },
+            { name: "Node.js", icon: "nodejs", note: "Môi trường chạy JavaScript phía máy chủ" },
+            { name: "Angular", icon: "angular", note: "Framework xây dựng ứng dụng web SPA" },
+            { name: "AngularJS", icon: "angularjs", note: "Framework JavaScript thế hệ đầu" },
+          ],
+        },
+        {
+          title: "Tools",
+          description: "Cơ sở dữ liệu, trình soạn thảo, hạ tầng triển khai và thiết kế học liệu.",
+          items: [
+            { name: "PostgreSQL", icon: "postgresql", note: "Hệ quản trị cơ sở dữ liệu quan hệ" },
+            { name: "SQL Server", icon: "sqlserver", note: "Hệ quản trị cơ sở dữ liệu của Microsoft" },
+            { name: "GitHub", icon: "github", note: "Lưu trữ mã nguồn và cộng tác dự án" },
+            { name: "Postman", icon: "postman", note: "Kiểm thử và tài liệu hóa API" },
+            { name: "VS Code", icon: "vscode", note: "Trình soạn thảo mã nguồn chính" },
+            { name: "PyCharm", icon: "pycharm", note: "IDE phát triển và dạy học Python" },
+            { name: "Figma", icon: "figma", note: "Thiết kế giao diện và nguyên mẫu UI" },
+            { name: "Vercel", icon: "vercel", note: "Triển khai và lưu trữ ứng dụng Next.js" },
+            { name: "Supabase", icon: "supabase", note: "Cơ sở dữ liệu Postgres và xác thực" },
+            { name: "Cloudflare", icon: "cloudflare", note: "DNS, bảo mật và phân phối nội dung" },
+            { name: "SourceTree", icon: "sourcetree", note: "Quản lý nhánh Git trực quan" },
+            { name: "PowerPoint", icon: "powerpoint", note: "Soạn bài giảng và trò chơi trên lớp" },
+            { name: "Canva", icon: "canva", note: "Thiết kế học liệu và hình ảnh trực quan" },
+            { name: "Adobe Photoshop", icon: "photoshop", note: "Xử lý và chỉnh sửa hình ảnh" },
+            { name: "Adobe Illustrator", icon: "illustrator", note: "Thiết kế đồ họa vector" },
+          ],
+        },
+        {
+          title: "AI Agent",
+          description: "Các trợ lý AI hỗ trợ lập trình, rà soát mã nguồn và xây dựng sản phẩm.",
+          items: [
+            { name: "Codex", icon: "codex", note: "Tác tử lập trình của OpenAI" },
+            { name: "Antigravity", icon: "antigravity", note: "Môi trường phát triển cùng tác tử AI của Google" },
+            { name: "Cursor", icon: "cursor", note: "Trình soạn thảo tích hợp AI hỗ trợ viết mã" },
+            { name: "Claude", icon: "claude", note: "Trợ lý AI phân tích và lập trình của Anthropic" },
+          ],
+        },
       ]}
-      toolNote="Chọn một công nghệ để xem thêm."
-      skillsIntro="Tôi dùng các công nghệ này để xây dựng ứng dụng web và làm việc với dữ liệu."
-      skills={[
-        "Giao diện web · HTML, CSS, JavaScript, Angular, React",
-        "Lập trình · Python, PHP",
-        "Cơ sở dữ liệu · SQL Server, PostgreSQL, Oracle",
-      ]}
+      toolNote="Di chuột hoặc chọn một công nghệ để xem thêm."
+      skillsIntro="Các ngôn ngữ, framework, công cụ và AI Agent tôi sử dụng trong phát triển phần mềm và xây dựng học liệu."
       books={[]}
       projectsLayout="list"
       projectsNote="Các sản phẩm web và học liệu tôi xây dựng phục vụ giảng dạy môn Tin học bậc THCS."
@@ -149,17 +209,19 @@ export default function Demo() {
       facts={[
         { doodle: "camera", text: "Xem phim" },
         { doodle: "headphones", text: "Nghe nhạc" },
-        { doodle: "dumbbell", text: "Bóng rổ và bóng đá" },
+        { doodle: "dumbbell", text: "Gym" },
+        { doodle: "basketball", text: "Bóng rổ" },
+        { doodle: "soccer", text: "Bóng đá" },
         { doodle: "pencil", text: "Lập trình" },
       ]}
       thanks="Kết nối"
       email="dnam2810@gmail.com"
       links={[
-        { label: "GitHub", href: "https://github.com/Duongnam2810" },
-        { label: "Facebook (mẫu)", href: "https://www.facebook.com/" },
-        { label: "Instagram (mẫu)", href: "https://www.instagram.com/" },
-        { label: "TikTok (mẫu)", href: "https://www.tiktok.com/" },
-        { label: "Zalo (mẫu)", href: "https://zalo.me/" },
+        { label: "GitHub", href: "https://github.com/Duongnam2810", icon: "github" },
+        { label: "Facebook", href: "https://www.facebook.com/", icon: "facebook" },
+        { label: "Instagram", href: "https://www.instagram.com/", icon: "instagram" },
+        { label: "TikTok", href: "https://www.tiktok.com/", icon: "tiktok" },
+        { label: "Zalo", href: "https://zalo.me/", icon: "zalo" },
       ]}
       letter={"Cảm ơn bạn đã ghé qua.\n\nNếu muốn trao đổi về việc dạy Tin học hoặc một sản phẩm công nghệ, bạn có thể gửi email cho tôi."}
       fonts={{

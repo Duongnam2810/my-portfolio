@@ -4,6 +4,7 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import Image from "next/image"
 import ThemeToggle from "@/src/components/theme-toggle"
+import { SocialIcon, TechIcon, type SocialIconKey, type TechIconKey } from "./tech-icons"
 import gsap from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { ScrollToPlugin } from "gsap/ScrollToPlugin"
@@ -15,6 +16,7 @@ export type MgnScreen = "cover" | "feed" | "detail" | "stats"
 export type MgnDoodle =
   | "guitar" | "dumbbell" | "music" | "plane" | "coffee" | "camera"
   | "plant" | "book" | "headphones" | "globe" | "cat" | "pencil" | "mountain" | "heart"
+  | "basketball" | "soccer"
 
 type MgnProjectPreview = {
   title: string
@@ -74,10 +76,25 @@ export type MgnProject = {
 }
 
 export type MgnTool = { name: string; mark: string; bg: string; fg: string; note?: string }
-export type MgnEducation = { title: string; place?: string; period?: string; description?: string; circled?: boolean }
+export type MgnTechItem = { name: string; icon: TechIconKey; note?: string }
+export type MgnTechGroup = { title: string; description?: string; items: MgnTechItem[] }
+export type MgnEducation = {
+  title: string
+  place?: string
+  period?: string
+  /** One short line on the collapsed card; falls back to `place`. */
+  summary?: string
+  /** Shown when the card is expanded (hover or click). */
+  description?: string
+  /** Small chips shown when expanded, e.g. a tech stack. */
+  tags?: string[]
+  /** Which line of the journey graph this belongs to; default "main". Entries are listed newest first. */
+  lane?: "main" | "branch"
+  circled?: boolean
+}
 export type MgnLanguage = { name: string; level: string; value: number }
 export type MgnFact = { doodle: MgnDoodle; text: string }
-export type MgnLink = { label: string; href: string }
+export type MgnLink = { label: string; href: string; icon?: SocialIconKey }
 export type MgnSection = "cover" | "hello" | "education" | "skills" | "projects" | "cases" | "facts" | "thanks"
 
 export type MarginaliaPortfolioTemplateProps = {
@@ -100,11 +117,17 @@ export type MarginaliaPortfolioTemplateProps = {
   bio?: string
   educationIntro?: string
   education?: MgnEducation[]
+  /** Legend for the two lines of the journey graph; omit to hide it. */
+  educationLanes?: { main: string; branch: string }
   /** What the QR code opens; null hides the code. */
   cvUrl?: string | null
+  /** Optional ready-made QR image (e.g. Zalo); shown instead of a generated code. */
+  qrImage?: string
+  qrLink?: string
   cvNote?: string
   languages?: MgnLanguage[]
   tools?: MgnTool[]
+  techGroups?: MgnTechGroup[]
   toolNote?: string
   skillsIntro?: string
   skills?: string[]
@@ -815,7 +838,7 @@ const CSS = `
 .mgn-sheet{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:var(--mgn-h);padding:clamp(76px,8cqi,130px) clamp(18px,5.2cqi,92px) clamp(56px,6cqi,100px);color:var(--fg)}
 .mgn-sheet[data-tone=paper]{--fg:var(--mgn-ink);--muted:var(--theme-muted,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)));--rule:color-mix(in oklab,var(--fg) 16%,var(--mgn-paper));background:var(--mgn-paper)}
 .mgn-sheet[data-tone=night]{--fg:var(--theme-body,#ecebe7);--mgn-pen:var(--mgn-pen-night);--muted:var(--theme-muted,color-mix(in oklab,#ecebe7 62%,var(--mgn-night)));--rule:color-mix(in oklab,var(--fg) 16%,var(--theme-page,var(--mgn-night)));isolation:isolate}
-:root[data-theme=dark] .mgn-sheet :is(.mgn-display,.mgn-edu-t,.mgn-langs h3){color:var(--theme-heading)}
+:root[data-theme=dark] .mgn-sheet :is(.mgn-display,.mgn-edu-t,.mgn-langs h3,.mgn-tech-group-title,.mgn-tech-name){color:var(--theme-heading)}
 .mgn-sheet>*{width:100%}
 .mgn-sheet-bg{position:absolute;inset:0;z-index:-1;background:var(--theme-page,var(--mgn-night));pointer-events:none}
 .mgn-grain{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.5;mix-blend-mode:multiply;background-image:radial-gradient(color-mix(in oklab,var(--mgn-ink) 9%,transparent) .6px,transparent .7px);background-size:5px 5px}
@@ -909,16 +932,55 @@ const CSS = `
 .mgn-edu{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(32px,6cqi,110px);max-width:1500px;margin:0 auto;align-items:start}
 .mgn-edu>:only-child,.mgn-skills-top>:only-child{grid-column:1/-1}
 .mgn-edu-intro{max-width:46ch;margin-top:clamp(14px,2cqi,28px)}
-.mgn-edu-list{list-style:none;padding:0;margin:clamp(26px,3.4cqi,52px) 0 0;display:grid;gap:clamp(16px,1.8cqi,26px)}
-.mgn-edu-list li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:baseline}
-.mgn-edu-list li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--fg);transform:translateY(-3px)}
 .mgn-edu-t{font-weight:500;font-size:clamp(14px,1.2cqi,18px)}
-.mgn-edu-s{font-size:clamp(14px,.98cqi,14px);color:var(--muted);margin-top:3px}
-.mgn-edu-description{max-width:58ch;margin:6px 0 0}
+
+/* journey timeline: summary cards on a two-line graph, details open on hover or click */
+.mgn-tl-legend{list-style:none;padding:0;margin:clamp(18px,2.4cqi,32px) 0 0;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--muted)}
+.mgn-tl-legend li{display:inline-flex;align-items:center;gap:8px}
+.mgn-tl-legend li::before{content:"";width:18px;border-top:3px solid var(--lane);border-radius:3px}
+.mgn-tl-legend [data-lane=main]{--lane:var(--mgn-pen)}
+.mgn-tl-legend [data-lane=branch]{--lane:var(--mgn-tl-branch,#d0803f)}
+.mgn-tl{--k:1;--mx:calc(14px*var(--k));--bx:calc(47px*var(--k));--main:var(--mgn-pen);--branch:var(--mgn-tl-branch,#d0803f);--tl-bg:var(--theme-page,var(--mgn-paper));list-style:none;padding:0;margin:clamp(22px,3cqi,44px) 0 0}
+.mgn-tl-item{display:grid;grid-template-columns:calc(62px*var(--k)) minmax(0,1fr)}
+.mgn-tl-graph{position:relative;align-self:stretch}
+.mgn-tl-line{position:absolute;top:0;bottom:0;width:2px;transform-origin:50% 0}
+.mgn-tl-line[data-lane=main]{left:calc(var(--mx) - 1px);background:var(--main)}
+.mgn-tl-line[data-lane=branch]{left:calc(var(--bx) - 1px);background:var(--branch)}
+.mgn-tl-item[data-first] .mgn-tl-line[data-lane=main]{top:29px}
+.mgn-tl-item[data-last] .mgn-tl-line[data-lane=main]{bottom:calc(100% - 29px)}
+.mgn-tl-item[data-merge] .mgn-tl-line[data-lane=branch]{top:62px}
+.mgn-tl-curve{position:absolute;top:0;left:0;width:calc(55px*var(--k));height:62px;overflow:visible}
+.mgn-tl-curve path{fill:none;stroke:var(--branch);stroke-width:2;stroke-dasharray:1;stroke-dashoffset:0}
+.mgn-tl-node{position:absolute;top:23px;left:calc(var(--mx) - 6px);width:12px;height:12px;border:2px solid var(--main);border-radius:50%;background:var(--tl-bg)}
+.mgn-tl-item[data-lane=branch] .mgn-tl-node{left:calc(var(--bx) - 6px);border-color:var(--branch)}
+.mgn-tl-item[data-merge] .mgn-tl-node{top:21px;left:calc(var(--mx) - 8px);width:16px;height:16px;background:var(--main);box-shadow:inset 0 0 0 2px var(--tl-bg)}
+.mgn-tl-card{--lane:var(--main);position:relative;margin:0 0 clamp(12px,1.4cqi,18px);border:1px solid var(--rule);border-radius:clamp(16px,1.6cqi,22px);background:color-mix(in oklab,var(--fg) 4%,var(--tl-bg));transition:border-color .3s,background .3s,box-shadow .3s}
+.mgn-tl-item[data-lane=branch] .mgn-tl-card{--lane:var(--branch)}
+.mgn-tl-item[data-last] .mgn-tl-card{margin-bottom:0}
+.mgn-tl-card[data-open=true],.mgn-tl-card[data-more=true]:hover{border-color:color-mix(in oklab,var(--lane) 60%,var(--rule));background:color-mix(in oklab,var(--fg) 7%,var(--tl-bg));box-shadow:0 18px 40px -28px color-mix(in oklab,var(--lane) 70%,transparent)}
+.mgn-tl-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;padding:clamp(18px,2.2cqi,32px) clamp(18px,2.6cqi,36px);text-align:left;border-radius:inherit}
+.mgn-root button.mgn-tl-head{cursor:pointer}
+.mgn-root div.mgn-tl-head{cursor:default}
+.mgn-root .mgn-tl-head:focus-visible{border-radius:inherit;outline-offset:-5px}
+.mgn-tl-period{display:block;font-size:13px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.mgn-tl-title{display:block;margin-top:8px;font-weight:600;font-size:clamp(1.125rem,1.9cqi,1.6rem);line-height:1.25;color:var(--fg)}
+.mgn-tl-sum{display:block;margin-top:6px;font-size:clamp(.95rem,1.15cqi,1.0625rem);line-height:1.5;color:var(--muted)}
+.mgn-tl-chev{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--rule);border-radius:50%;color:var(--muted);transition:transform .4s cubic-bezier(.2,.8,.2,1),color .3s,border-color .3s}
+.mgn-tl-chev svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mgn-tl-card[data-open=true] .mgn-tl-chev{transform:rotate(180deg);color:var(--lane);border-color:currentColor}
+.mgn-tl-more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.2,.8,.2,1)}
+.mgn-tl-card[data-open=true] .mgn-tl-more{grid-template-rows:1fr}
+.mgn-tl-more-in{min-height:0;overflow:hidden}
+.mgn-tl-more-body{margin:0 clamp(18px,2.6cqi,36px);padding:16px 0 clamp(18px,2.2cqi,28px);border-top:1px solid var(--rule);opacity:0;transform:translateY(-8px);transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1)}
+.mgn-tl-card[data-open=true] .mgn-tl-more-body{opacity:1;transform:none;transition-delay:.08s}
+.mgn-tl-place{margin:0 0 8px;font-size:.9rem;color:var(--muted)}
+.mgn-tl-desc{max-width:62ch;margin:0}
+.mgn-tl-tags{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:14px 0 0}
+.mgn-tl-tags li{padding:3px 12px;border:1px solid color-mix(in oklab,var(--lane) 55%,transparent);border-radius:999px;font-size:13px;color:var(--fg)}
 .mgn-qr-wrap{position:relative;display:grid;grid-template-columns:auto 1fr;gap:clamp(16px,2.4cqi,36px);align-items:center}
 .mgn-qr{position:relative;display:block;width:clamp(120px,13cqi,190px);padding:10px;background:#fff;border-radius:10px;box-shadow:0 18px 40px -22px rgba(0,0,0,.35);transform:rotate(-2deg);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .mgn-qr:hover{transform:rotate(0deg) scale(1.06)}
-.mgn-qr svg{display:block;width:100%;height:auto}
+.mgn-qr svg,.mgn-qr img{display:block;width:100%;height:auto}
 .mgn-qr-tag{position:absolute;left:8px;top:-22px;font-family:var(--mgn-hand);font-size:17px;color:var(--mgn-pen)}
 .mgn-cvnote{position:relative;font-size:clamp(24px,2.6cqi,38px);max-width:7em}
 .mgn-cvnote svg{display:block;width:clamp(60px,6cqi,90px);height:auto;aspect-ratio:90/60;margin:0 0 6px -6px}
@@ -946,6 +1008,21 @@ const CSS = `
 .mgn-skill-list li:hover::before{background:var(--mgn-pen);transform:translateY(-50%) scale(1.5)}
 .mgn-more{display:flex;align-items:center;gap:14px;margin-top:clamp(26px,3cqi,40px);font-size:clamp(20px,2cqi,28px)}
 .mgn-more svg{width:clamp(56px,5cqi,74px);height:auto;flex:none}
+.mgn-tech-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.mgn-tech-intro{max-width:48ch;margin:clamp(14px,2cqi,24px) 0 0}
+.mgn-tech-note{min-height:2.2em;max-width:34ch;text-align:right;font-size:clamp(20px,2cqi,28px);line-height:1.15}
+.mgn-tech-groups{display:grid;gap:clamp(28px,3.8cqi,48px);margin-top:clamp(28px,4cqi,52px)}
+.mgn-tech-group{display:grid;grid-template-columns:minmax(220px,.56fr) minmax(0,1.44fr);gap:clamp(20px,4cqi,56px);align-items:start;border-top:1px solid var(--rule);padding-top:clamp(24px,3.2cqi,42px)}
+.mgn-tech-group-head{min-width:0}
+.mgn-tech-index{display:block;font-size:clamp(18px,1.7cqi,24px);line-height:1.1}
+.mgn-tech-group-title{margin:8px 0 0;font-family:var(--mgn-display);font-weight:500;font-size:clamp(1.625rem,2.7cqi,2.5rem);line-height:1.12;letter-spacing:-.012em;color:var(--fg)}
+.mgn-tech-group-desc{margin:10px 0 0;max-width:34ch;font-size:clamp(.92rem,1.05cqi,1rem);line-height:1.55;color:var(--muted)}
+.mgn-tech-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(140px,14.5cqi,176px),1fr));gap:clamp(10px,1.1cqi,14px)}
+.mgn-tech-card{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:11px 13px;border:1px solid var(--rule);border-radius:14px;background:color-mix(in oklab,var(--fg) 3.5%,var(--theme-page,var(--mgn-paper)));text-align:left;transition:transform .24s cubic-bezier(.2,.8,.2,1),border-color .24s,background-color .24s,box-shadow .24s}
+.mgn-tech-card:hover,.mgn-tech-card:focus-visible,.mgn-tech-card[data-on=true]{transform:translateY(-3px);border-color:color-mix(in oklab,var(--mgn-pen) 65%,var(--rule));background:color-mix(in oklab,var(--fg) 7%,var(--theme-page,var(--mgn-paper)));box-shadow:0 14px 28px -22px color-mix(in oklab,var(--mgn-pen) 75%,transparent)}
+.mgn-tech-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;padding:5px;border-radius:9px;background:color-mix(in oklab,var(--fg) 5.5%,transparent);color:var(--fg)}
+.mgn-tech-icon svg{display:block;width:100%;height:100%}
+.mgn-tech-name{min-width:0;font-size:clamp(.875rem,1cqi,.95rem);font-weight:500;line-height:1.25;color:var(--fg)}
 
 /* projects deal */
 .mgn-deal{display:block;height:calc(var(--mgn-h) * 2.3);padding:0}
@@ -1130,10 +1207,11 @@ const CSS = `
 .mgn-email:hover .mgn-draw,.mgn-email:focus-visible .mgn-draw{stroke-dashoffset:0}
 .mgn-copied{position:absolute;left:100%;top:-.9em;margin-left:10px;font-family:var(--mgn-hand);font-size:20px;color:var(--mgn-pen);white-space:nowrap;opacity:0;transform:translateY(6px) rotate(-6deg);transition:opacity .3s,transform .3s}
 .mgn-copied[data-on=true]{opacity:1;transform:translateY(0) rotate(-6deg)}
-.mgn-links{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:clamp(18px,2.4cqi,32px)}
-.mgn-links a{position:relative;display:inline-flex;align-items:center;min-height:44px;font-size:1rem;color:var(--mgn-pen)}
-.mgn-links a .mgn-draw{stroke-dashoffset:1;transition:stroke-dashoffset .45s cubic-bezier(.6,0,.2,1)}
-.mgn-links a:hover .mgn-draw,.mgn-links a:focus-visible .mgn-draw{stroke-dashoffset:0}
+.mgn-links{display:flex;flex-wrap:wrap;gap:10px 12px;margin-top:clamp(20px,2.6cqi,34px)}
+.mgn-links a{position:relative;display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:8px 15px 8px 10px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in oklab,var(--fg) 3.5%,var(--theme-page,var(--mgn-paper)));font-size:.9375rem;font-weight:500;color:var(--fg);transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s,background-color .22s,box-shadow .22s}
+.mgn-links a:hover,.mgn-links a:focus-visible{transform:translateY(-2px);border-color:color-mix(in oklab,var(--mgn-pen) 65%,var(--rule));background:color-mix(in oklab,var(--fg) 7%,var(--theme-page,var(--mgn-paper)));box-shadow:0 12px 24px -18px color-mix(in oklab,var(--mgn-pen) 75%,transparent)}
+.mgn-link-icon{width:24px;height:24px;flex:none;display:grid;place-items:center;color:var(--fg)}
+.mgn-link-icon svg{display:block;width:100%;height:100%}
 .mgn-letter{font-size:clamp(21px,2.05cqi,30px);line-height:1.22;max-width:21em;justify-self:end}
 .mgn-letter p{margin:0 0 .8em}
 .mgn-signature{position:relative;display:inline-block;font-size:1.5em;margin-top:.2em;transform:rotate(-4deg)}
@@ -1141,7 +1219,8 @@ const CSS = `
 .mgn-foot button{font-family:var(--mgn-hand);font-size:21px;letter-spacing:0;color:var(--mgn-pen);display:flex;align-items:center;gap:6px}
 
 @container (max-width:860px){
-  .mgn-two,.mgn-edu,.mgn-skills-top,.mgn-skills-low,.mgn-case,.mgn-thanks{grid-template-columns:minmax(0,1fr)}
+  .mgn-two,.mgn-edu,.mgn-skills-top,.mgn-skills-low,.mgn-tech-group,.mgn-case,.mgn-thanks{grid-template-columns:minmax(0,1fr)}
+  .mgn-tech-note{text-align:left;max-width:none}
   .mgn-case-wrap[data-flip=true] .mgn-case-copy{order:0}
   .mgn-books{justify-self:start;width:min(80%,320px)}
   .mgn-letter{justify-self:start}
@@ -1169,6 +1248,7 @@ const CSS = `
   .mgn-cover-meta{bottom:14px}
 }
 @container (max-width:520px){
+  .mgn-tl{--k:.78}
   .mgn-bar{grid-template-columns:auto minmax(0,1fr);font-size:11px}
   .mgn-bar>:first-child{display:none}
   .mgn-bar>:nth-child(2){justify-self:start}
@@ -1188,7 +1268,9 @@ const CSS = `
   .mgn-deal-stage{position:relative;height:auto;min-height:var(--mgn-h)}
   .mgn-hint svg,.mgn-fact:hover svg,.mgn-note-swap{animation:none}
   .mgn-index,.mgn-index[data-open=true]{transition:none}
-  .mgn-portrait-img img,.mgn-tool,.mgn-card>button,.mgn-qr,.mgn-preview-card,.mgn-preview-frame img,.mgn-preview-action svg,.mgn-project-action,.mgn-project-action svg,.mgn-app-lesson,.mgn-app-option,.mgn-lightbox-btn,.mgn-lightbox-link{transition:none}
+  .mgn-tl-card,.mgn-tl-chev,.mgn-tl-more,.mgn-tl-more-body{transition:none}
+  .mgn-portrait-img img,.mgn-tool,.mgn-tech-card,.mgn-links a,.mgn-card>button,.mgn-qr,.mgn-preview-card,.mgn-preview-frame img,.mgn-preview-action svg,.mgn-project-action,.mgn-project-action svg,.mgn-app-lesson,.mgn-app-option,.mgn-lightbox-btn,.mgn-lightbox-link{transition:none}
+  .mgn-tech-card:hover,.mgn-tech-card:focus-visible,.mgn-tech-card[data-on=true],.mgn-links a:hover,.mgn-links a:focus-visible{transform:none}
   .mgn-preview-card:hover,.mgn-preview-card:active,.mgn-preview-card:hover .mgn-preview-frame img,.mgn-preview-card:hover .mgn-preview-action svg,.mgn-project-action:hover,.mgn-project-action:active,.mgn-project-action:hover svg,.mgn-lightbox-btn:hover,.mgn-lightbox-link:hover{transform:none}
 }
 `
@@ -1374,6 +1456,27 @@ const DOODLES: { [k: string]: string[] } = {
   ],
   pencil: ["M12 52l4-13 27-27 9 9-27 27z", "M16 39l9 9", "M38 17l9 9", "M12 52l9-4", "M5 58c10-3 20 2 30-1"],
   mountain: ["M5 53L24 22l10 16 8-10 17 25z", "M50 16a6 6 0 1 1-12 0a6 6 0 1 1 12 0", "M18 32l6 5 5-5"],
+  basketball: [
+    "M54 32a22 22 0 1 1-44 0a22 22 0 1 1 44 0",
+    "M32 10v44",
+    "M10 32h44",
+    "M16.5 16.5c8.5 8 8.5 23 0 31",
+    "M47.5 16.5c-8.5 8-8.5 23 0 31",
+  ],
+  soccer: [
+    "M54 32a22 22 0 1 1-44 0a22 22 0 1 1 44 0",
+    "M32 23.5L40.1 29.4L37 38.9L27 38.9L23.9 29.4Z",
+    "M32 23.5V16.5",
+    "M25.2 11.1L32 16.5L38.8 11.1",
+    "M40.1 29.4L46.7 27.2",
+    "M49.8 19.1L46.7 27.2L54 32",
+    "M37 38.9L41.1 44.5",
+    "M49.8 44.9L41.1 44.5L38.8 52.9",
+    "M27 38.9L22.9 44.5",
+    "M25.2 52.9L22.9 44.5L14.2 44.9",
+    "M23.9 29.4L17.3 27.2",
+    "M10 32L17.3 27.2L14.2 19.1",
+  ],
 }
 
 function Doodle({ kind }: { kind: MgnDoodle }) {
@@ -1891,9 +1994,110 @@ function Hello({ info, portrait, traits, greeting, bio, name }: {
   )
 }
 
-function Education({ info, intro, education, cvUrl, cvNote, languages, labels }: {
-  info: SheetInfo; intro: string; education: MgnEducation[]; cvUrl: string | null; cvNote: string; languages: MgnLanguage[]; labels: MgnLabels
+/** One card on the journey graph: a summary that opens into details on hover (mouse) or click/tap/keyboard. */
+function JourneyItem({ entry, index, first, last, lane, merge, fork }: {
+  entry: MgnEducation; index: number; first: boolean; last: boolean; lane: "main" | "branch"; merge: boolean; fork: boolean
 }) {
+  const [hover, setHover] = React.useState(false)
+  const [pinned, setPinned] = React.useState(false)
+  const id = React.useId()
+  const note = entry.summary || entry.place
+  const placeInMore = !!(entry.summary && entry.place)
+  const hasMore = !!(entry.description || placeInMore || entry.tags?.length)
+  const open = hasMore && (hover || pinned)
+  const title = entry.circled ? (
+    <span className="mgn-mk">
+      {entry.title}
+      <PenMark kind="oval" seed={30 + index} padX={12} padY={7} />
+    </span>
+  ) : (
+    entry.title
+  )
+  const head = (
+    <>
+      <span>
+        {entry.period && <span className="mgn-tl-period">{entry.period}</span>}
+        <span className="mgn-tl-title mgn-edu-t">{title}</span>
+        {note && <span className="mgn-tl-sum">{note}</span>}
+      </span>
+      {hasMore && (
+        <span className="mgn-tl-chev" aria-hidden="true">
+          <svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" /></svg>
+        </span>
+      )}
+    </>
+  )
+  return (
+    <li
+      className="mgn-tl-item"
+      data-lane={lane}
+      data-first={first || undefined}
+      data-last={last || undefined}
+      data-merge={merge || undefined}
+      data-fork={fork || undefined}
+    >
+      <div className="mgn-tl-graph" aria-hidden="true">
+        <span className="mgn-tl-line" data-lane="main" />
+        {(lane === "branch" || merge) && <span className="mgn-tl-line" data-lane="branch" />}
+        {merge && (
+          <svg className="mgn-tl-curve" viewBox="0 0 55 62" preserveAspectRatio="none"><path pathLength={1} d="M14 29 C35 29 47 42 47 62" /></svg>
+        )}
+        {fork && (
+          <svg className="mgn-tl-curve" viewBox="0 0 55 62" preserveAspectRatio="none"><path pathLength={1} d="M47 0 C47 17 35 29 14 29" /></svg>
+        )}
+        <span className="mgn-tl-node" />
+      </div>
+      <article
+        className="mgn-tl-card"
+        data-open={open}
+        data-more={hasMore}
+        onPointerEnter={(ev) => {
+          if (ev.pointerType === "mouse") setHover(true)
+        }}
+        onPointerLeave={() => setHover(false)}
+      >
+        {hasMore ? (
+          <button
+            type="button"
+            className="mgn-tl-head"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={() => {
+              if (pinned) {
+                setPinned(false)
+                setHover(false)
+              } else setPinned(true)
+            }}
+          >
+            {head}
+          </button>
+        ) : (
+          <div className="mgn-tl-head">{head}</div>
+        )}
+        {hasMore && (
+          <div className="mgn-tl-more" id={id} role="region" inert={!open}>
+            <div className="mgn-tl-more-in">
+              <div className="mgn-tl-more-body">
+                {placeInMore && <p className="mgn-tl-place">{entry.place}</p>}
+                {entry.description && <p className="mgn-p mgn-tl-desc">{entry.description}</p>}
+                {!!entry.tags?.length && (
+                  <ul className="mgn-tl-tags">
+                    {entry.tags.map((t) => <li key={t}>{t}</li>)}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </article>
+    </li>
+  )
+}
+
+function Education({ info, intro, education, lanes, cvUrl, qrImage, qrLink, cvNote, languages, labels }: {
+  info: SheetInfo; intro: string; education: MgnEducation[]; lanes?: { main: string; branch: string }; cvUrl: string | null; qrImage?: string; qrLink?: string; cvNote: string; languages: MgnLanguage[]; labels: MgnLabels
+}) {
+  const laneOf = (e?: MgnEducation) => (e?.lane === "branch" ? "branch" : "main")
   return (
     <Sheet info={info}>
       <div className="mgn-edu">
@@ -1904,36 +2108,39 @@ function Education({ info, intro, education, cvUrl, cvNote, languages, labels }:
               {intro}
             </p>
           )}
-          <ul className="mgn-edu-list" data-ink>
-            {education.map((e, i) => (
-              <li key={i} data-rise>
-                <div>
-                  <div className="mgn-edu-t">
-                    {e.circled ? (
-                      <span className="mgn-mk">
-                        {e.title}
-                        <PenMark kind="oval" seed={30 + i} padX={12} padY={7} />
-                      </span>
-                    ) : (
-                      e.title
-                    )}
-                  </div>
-                  <div className="mgn-edu-s">{[e.place, e.period].filter(Boolean).join(" · ")}</div>
-                  {e.description && <p className="mgn-p mgn-edu-description">{e.description}</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
+          {lanes && (
+            <ul className="mgn-tl-legend" data-rise>
+              <li data-lane="main">{lanes.main}</li>
+              <li data-lane="branch">{lanes.branch}</li>
+            </ul>
+          )}
+          <ol className="mgn-tl" data-ink aria-label={cap(info.label)}>
+            {education.map((e, i) => {
+              const lane = laneOf(e)
+              return (
+                <JourneyItem
+                  key={i}
+                  entry={e}
+                  index={i}
+                  lane={lane}
+                  first={i === 0}
+                  last={i === education.length - 1}
+                  merge={lane === "main" && i + 1 < education.length && laneOf(education[i + 1]) === "branch"}
+                  fork={lane === "main" && i > 0 && laneOf(education[i - 1]) === "branch"}
+                />
+              )
+            })}
+          </ol>
         </div>
-        {(cvUrl || languages.length > 0) && (
+        {(cvUrl || qrImage || languages.length > 0) && (
           <div>
-            {cvUrl && (
+            {(cvUrl || qrImage) && (
               <div className="mgn-qr-wrap" data-ink>
-                <a className="mgn-qr" href={cvUrl} target="_blank" rel="noreferrer" aria-label={labels.openCv}>
+                <a className="mgn-qr" href={qrLink || cvUrl || qrImage} target="_blank" rel="noreferrer" aria-label={qrImage ? "Zalo" : labels.openCv}>
                   <span className="mgn-qr-tag">
                     <span className="mgn-write">{labels.scan}</span>
                   </span>
-                  <QRCode text={cvUrl} />
+                  {qrImage ? <img src={qrImage} alt="QR Zalo" loading="lazy" decoding="async" /> : <QRCode text={cvUrl as string} />}
                 </a>
                 <div className="mgn-cvnote mgn-hand">
                   <svg viewBox="0 0 90 60" className="mgn-ink" aria-hidden="true">
@@ -1965,10 +2172,94 @@ function Education({ info, intro, education, cvUrl, cvNote, languages, labels }:
   )
 }
 
-function Skills({ info, tools, toolNote, intro, skills, books, booksNote, toolkitNote }: {
-  info: SheetInfo; tools: MgnTool[]; toolNote: string; intro: string; skills: string[]; books: { title: string; color: string }[]; booksNote: string; toolkitNote: string
+function Skills({ info, tools, techGroups, toolNote, intro, skills, books, booksNote, toolkitNote, techCountLabel }: {
+  info: SheetInfo; tools: MgnTool[]; techGroups?: MgnTechGroup[]; toolNote: string; intro: string; skills: string[]; books: { title: string; color: string }[]; booksNote: string; toolkitNote: string; techCountLabel: string
 }) {
   const [on, setOn] = React.useState(-1)
+  const [hoverKey, setHoverKey] = React.useState<string | null>(null)
+  const [pinnedKey, setPinnedKey] = React.useState<string | null>(null)
+  const activeKey = hoverKey ?? pinnedKey
+  const activeItem = React.useMemo(() => {
+    if (!techGroups || !activeKey) return null
+    for (let gi = 0; gi < techGroups.length; gi++) {
+      const g = techGroups[gi]
+      for (let ii = 0; ii < g.items.length; ii++) {
+        if (`${gi}-${ii}` === activeKey) return g.items[ii]
+      }
+    }
+    return null
+  }, [techGroups, activeKey])
+
+  if (techGroups && techGroups.length > 0) {
+    const spotlight = activeItem ? activeItem.name + (activeItem.note ? " — " + activeItem.note : "") : toolNote
+    return (
+      <Sheet info={info}>
+        <div className="mgn-skills">
+          <div className="mgn-tech-head">
+            <div>
+              <Heading text={cap(info.label)} seed={12} />
+              {intro && (
+                <p className="mgn-p mgn-muted mgn-tech-intro" data-rise>
+                  {intro}
+                </p>
+              )}
+            </div>
+            {spotlight && (
+              <div className="mgn-tech-note mgn-hand" aria-live="polite">
+                <span key={activeKey || "default"} className="mgn-note-swap">
+                  {spotlight}
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="mgn-tech-groups" onPointerLeave={() => setHoverKey(null)}>
+            {techGroups.map((group, gi) => (
+              <section key={group.title} className="mgn-tech-group" aria-labelledby={`mgn-tg-${gi}`} data-rise>
+                <div className="mgn-tech-group-head">
+                  <span className="mgn-tech-index mgn-hand">
+                    {pad2(gi + 1)} · {group.items.length} {techCountLabel}
+                  </span>
+                  <h3 id={`mgn-tg-${gi}`} className="mgn-tech-group-title">
+                    {group.title}
+                  </h3>
+                  {group.description && <p className="mgn-tech-group-desc">{group.description}</p>}
+                </div>
+                <div className="mgn-tech-grid">
+                  {group.items.map((item, ii) => {
+                    const key = `${gi}-${ii}`
+                    const isOn = activeKey === key
+                    return (
+                      <button
+                        key={item.name + "-" + ii}
+                        type="button"
+                        className="mgn-tech-card"
+                        data-on={isOn}
+                        aria-pressed={pinnedKey === key}
+                        onPointerEnter={(ev) => {
+                          if (ev.pointerType === "mouse") setHoverKey(key)
+                        }}
+                        onFocus={() => setHoverKey(key)}
+                        onBlur={() => setHoverKey((prev) => (prev === key ? null : prev))}
+                        onClick={() => {
+                          setPinnedKey((prev) => (prev === key ? null : key))
+                        }}
+                      >
+                        <span className="mgn-tech-icon">
+                          <TechIcon name={item.icon} />
+                        </span>
+                        <span className="mgn-tech-name">{item.name}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        </div>
+      </Sheet>
+    )
+  }
+
   const note = on >= 0 && tools[on] ? tools[on].name + (tools[on].note ? " — " + tools[on].note : "") : toolNote
   return (
     <Sheet info={info}>
@@ -2506,6 +2797,16 @@ function Facts({ info, facts, note, labels }: { info: SheetInfo; facts: MgnFact[
   )
 }
 
+function inferSocialIcon(link: MgnLink): SocialIconKey {
+  const s = `${link.label} ${link.href}`.toLowerCase()
+  if (s.includes("github")) return "github"
+  if (s.includes("facebook")) return "facebook"
+  if (s.includes("instagram")) return "instagram"
+  if (s.includes("tiktok")) return "tiktok"
+  if (s.includes("zalo")) return "zalo"
+  return "link"
+}
+
 function Thanks({ info, thanks, portrait, name, email, links, letter, signature, title, year, docLabel, labels, onTop }: {
   info: SheetInfo; thanks: string; portrait: string; name: string; email: string; links: MgnLink[]; letter: string
   signature: string; title: string; year: string; docLabel: string; labels: MgnLabels; onTop: () => void
@@ -2551,12 +2852,17 @@ function Thanks({ info, thanks, portrait, name, email, links, letter, signature,
           )}
           {links.length > 0 && (
             <div className="mgn-links">
-              {links.map((l, i) => (
-                <a key={i} href={l.href} target="_blank" rel="noreferrer">
-                  {l.label}
-                  <PenMark kind="under" seed={90 + i} padX={1} padY={5} />
-                </a>
-              ))}
+              {links.map((l, i) => {
+                const key = l.icon || inferSocialIcon(l)
+                return (
+                  <a key={i} href={l.href} target="_blank" rel="noreferrer">
+                    <span className="mgn-link-icon">
+                      <SocialIcon name={key} />
+                    </span>
+                    <span>{l.label}</span>
+                  </a>
+                )
+              })}
             </div>
           )}
         </div>
@@ -2707,9 +3013,11 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
     bio = DEFAULTS.bio,
     educationIntro = DEFAULTS.educationIntro,
     education = DEFAULTS.education,
+    educationLanes,
     cvNote = DEFAULTS.cvNote,
     languages = DEFAULTS.languages,
     tools = DEFAULTS.tools,
+    techGroups,
     toolNote = DEFAULTS.toolNote,
     skillsIntro = DEFAULTS.skillsIntro,
     skills = DEFAULTS.skills,
@@ -2758,7 +3066,8 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
     else push(s, s, labels.sections[s], "paper")
   }
   const previewCounts = projectsLayout === "list" ? projects.map((project) => project.previews?.length ?? 0).join(",") : ""
-  const animKey = sheets.map((s) => s.info.id + s.info.tone).join("|") + "|" + traits.length + "|" + facts.length + "|" + Number(projects.length > 0) + "|" + projectsLayout + "|" + previewCounts
+  const techCounts = techGroups ? techGroups.map((g) => g.items.length).join(",") : ""
+  const animKey = sheets.map((s) => s.info.id + s.info.tone).join("|") + "|" + traits.length + "|" + facts.length + "|" + Number(projects.length > 0) + "|" + projectsLayout + "|" + previewCounts + "|" + techCounts
 
   const jump = React.useCallback((id: string) => {
     const el = rootRef.current && (rootRef.current.querySelector('[data-sheet="' + id + '"]') as HTMLElement | null)
@@ -2907,6 +3216,29 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
         })
       })
 
+      // the journey: each card appears as you reach it (and goes away as you scroll back up);
+      // the graph lines draw themselves in step with the scroll
+      q(".mgn-tl-item").forEach((item) => {
+        const card = item.querySelector(".mgn-tl-card")
+        const node = item.querySelector(".mgn-tl-node")
+        const curves = item.querySelectorAll(".mgn-tl-curve path")
+        const lines = item.querySelectorAll(".mgn-tl-line")
+        if (!card || !node) return
+        gsap.set(card, { autoAlpha: 0, y: 48, scale: 0.97 })
+        gsap.set(node, { scale: 0 })
+        const tl = gsap.timeline({ scrollTrigger: { trigger: item, start: "top 86%", toggleActions: "play none none reverse" } })
+        tl.to(node, { scale: 1, duration: 0.45, ease: "back.out(3)" }, 0)
+        tl.to(card, { autoAlpha: 1, y: 0, scale: 1, duration: 0.85, ease: "power3.out" }, 0.1)
+        if (curves.length) {
+          gsap.set(curves, { strokeDashoffset: 1 })
+          tl.to(curves, { strokeDashoffset: 0, duration: 0.6, ease: "power2.out" }, 0.15)
+        }
+        if (lines.length) {
+          gsap.set(lines, { scaleY: 0 })
+          gsap.to(lines, { scaleY: 1, ease: "none", scrollTrigger: { trigger: item, start: "top 86%", end: "bottom 86%", scrub: 0.4 } })
+        }
+      })
+
       // plain blocks rise
       const rise = q("[data-rise]")
       if (rise.length) {
@@ -2999,9 +3331,9 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
           case "hello":
             return <Hello key={info.id} info={info} portrait={portrait} traits={traits} greeting={greeting} bio={bio} name={name} />
           case "education":
-            return <Education key={info.id} info={info} intro={educationIntro} education={education} cvUrl={cvUrl} cvNote={cvNote} languages={languages} labels={labels} />
+            return <Education key={info.id} info={info} intro={educationIntro} education={education} lanes={educationLanes} cvUrl={cvUrl} qrImage={props.qrImage} qrLink={props.qrLink} cvNote={cvNote} languages={languages} labels={labels} />
           case "skills":
-            return <Skills key={info.id} info={info} tools={tools} toolNote={toolNote} intro={skillsIntro} skills={skills} books={books} booksNote={booksNote} toolkitNote={labels.toolkitNote} />
+            return <Skills key={info.id} info={info} tools={tools} techGroups={techGroups} toolNote={toolNote} intro={skillsIntro} skills={skills} books={books} booksNote={booksNote} toolkitNote={labels.toolkitNote} techCountLabel={locale === "vi" ? "công nghệ" : "items"} />
           case "projects":
             if (projectsLayout === "list" && projects.length) {
               return <ProjectList key={info.id} info={info} projects={projects} note={props.projectsNote} labels={labels} />
