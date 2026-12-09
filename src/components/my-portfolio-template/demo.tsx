@@ -205,6 +205,56 @@ export default function Demo() {
           ],
         },
       ]}
+      testimonialsNote="Từ khách hàng và đồng nghiệp từng đồng hành"
+      testimonials={[
+        {
+          quote:
+            "Nam luôn biết cách chia một yêu cầu phức tạp thành từng bước *rõ ràng và dễ kiểm soát*. Trong dự án cổng quản trị nội bộ kéo dài 8 tháng, tiến độ và chất lượng bàn giao gần như chưa từng làm nhóm sản phẩm phải lo lắng.",
+          name: "Nguyễn Minh Quang",
+          role: "Product Manager",
+          company: "NovaSoft Labs",
+          context: "Dự án Enterprise Web · 2024",
+          avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d",
+          companyLogo: (
+            <svg viewBox="0 0 28 28" fill="none">
+              <rect x="2" y="2" width="24" height="24" rx="6" stroke="currentColor" strokeWidth="2" />
+              <path d="M9 19V9l10 10V9" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          ),
+        },
+        {
+          quote:
+            "Điểm tôi đánh giá cao nhất ở Nam là khả năng [giải thích kỹ thuật dễ hiểu] cho cả phía khách hàng lẫn lập trình viên mới. Cách xử lý lỗi có hệ thống giúp đội ngũ rút ngắn đáng kể thời gian rà soát trước mỗi đợt phát hành.",
+          name: "Trần Thu Hà",
+          role: "Engineering Manager",
+          company: "FinBridge Digital",
+          context: "Hệ thống thanh toán · 2023",
+          avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2",
+          companyLogo: (
+            <svg viewBox="0 0 28 28" fill="none">
+              <path d="M4 19c2.5-6.5 6.5-10 10-10s7.5 3.5 10 10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M8 19c1.6-3.6 3.8-5.5 6-5.5s4.4 1.9 6 5.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <circle cx="14" cy="19" r="2.2" fill="currentColor" />
+            </svg>
+          ),
+        },
+        {
+          quote:
+            "Website *Cùng học Tin* và bộ trò chơi PowerPoint do thầy Nam xây dựng giúp tiết thực hành trở nên sinh động hơn hẳn. Học sinh hào hứng tự thử, tự sửa lỗi và nắm chắc bài ngay tại lớp.",
+          name: "Lê Hoàng Anh",
+          role: "Tổ trưởng chuyên môn",
+          company: "THCS Dương Hòa I",
+          context: "Học liệu Tin học · 2026",
+          avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e",
+          companyLogo: (
+            <svg viewBox="0 0 28 28" fill="none">
+              <path d="M4 10.5 14 5.5l10 5-10 5-10-5Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+              <path d="M8 13v5.5c0 1.8 2.7 3.5 6 3.5s6-1.7 6-3.5V13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <path d="M23 11.5v7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          ),
+        },
+      ]}
       factsNote="Ngoài giờ lên lớp"
       facts={[
         { doodle: "camera", text: "Xem phim" },

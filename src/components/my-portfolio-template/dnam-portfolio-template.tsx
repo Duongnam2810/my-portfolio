@@ -94,8 +94,24 @@ export type MgnEducation = {
 }
 export type MgnLanguage = { name: string; level: string; value: number }
 export type MgnFact = { doodle: MgnDoodle; text: string }
+export type MgnTestimonial = {
+  /** Featured pull quote; *phrase* gets a pen underline, [phrase] a pen oval. */
+  quote: string
+  /** Client's full name. */
+  name: string
+  /** Client's job title / position. */
+  role: string
+  /** Company or organization name. */
+  company: string
+  /** Portrait photo URL. */
+  avatar?: string
+  /** Company logo image URL or custom SVG element. */
+  companyLogo?: string | React.ReactNode
+  /** Optional short handwritten context label (e.g. project or year). */
+  context?: string
+}
 export type MgnLink = { label: string; href: string; icon?: SocialIconKey }
-export type MgnSection = "cover" | "hello" | "education" | "skills" | "projects" | "cases" | "facts" | "thanks"
+export type MgnSection = "cover" | "hello" | "education" | "skills" | "projects" | "cases" | "testimonials" | "facts" | "thanks"
 
 export type MarginaliaPortfolioTemplateProps = {
   locale?: "en" | "vi"
@@ -139,6 +155,9 @@ export type MarginaliaPortfolioTemplateProps = {
   projectsLayout?: "cards" | "list"
   /** Show the projects sheet with this message when there are no projects. */
   projectsEmptyMessage?: string
+  testimonials?: MgnTestimonial[]
+  /** A handwritten line beside the Testimonials heading. */
+  testimonialsNote?: string
   facts?: MgnFact[]
   /** A handwritten line beside the Fun Facts heading. */
   factsNote?: string
@@ -734,6 +753,8 @@ const DEFAULTS = {
     { doodle: "music", text: "47 concerts and counting" },
   ] as MgnFact[],
   factsNote: "the things that never fit on a CV",
+  testimonials: [] as MgnTestimonial[],
+  testimonialsNote: "words from people I worked with",
   thanks: "Thank you",
   email: "aurelia.sorel@example.com",
   links: [
@@ -743,12 +764,12 @@ const DEFAULTS = {
   ] as MgnLink[],
   letter:
     "While I may be a junior with limited experience, I've got a passion for design and a drive to learn and grow.\n\nI'm not afraid of new challenges, and I'm confident that my creativity and curiosity would make me a valuable addition to your team.\n\nI know it may be a leap to take a chance on me, but with the right guidance I believe I can become the best designer you've ever hired.",
-  sections: ["cover", "hello", "education", "skills", "projects", "cases", "facts", "thanks"] as MgnSection[],
+  sections: ["cover", "hello", "education", "skills", "projects", "cases", "testimonials", "facts", "thanks"] as MgnSection[],
 }
 
 const LABELS = {
   en: {
-    sections: { cover: "cover", hello: "hello", education: "education", skills: "skills", projects: "projects", cases: "case studies", facts: "fun facts", thanks: "thank you" },
+    sections: { cover: "cover", hello: "hello", education: "education", skills: "skills", projects: "projects", cases: "case studies", testimonials: "testimonials", facts: "fun facts", thanks: "thank you" },
     contents: "Contents",
     darkMode: "Dark mode",
     switchToLight: "Switch to light mode",
@@ -775,6 +796,10 @@ const LABELS = {
     tryAgainAnswer: "Try another choice",
     selectAnswerHint: "Choose an answer to check your result.",
     factsHeading: "Fun Facts",
+    testimonialsHeading: "Testimonials",
+    prevTestimonial: "Previous testimonial",
+    nextTestimonial: "Next testimonial",
+    goToTestimonial: (n: number) => `Go to testimonial ${n}`,
     drawAgain: "draw again",
     contact: "Get in touch:",
     copyEmail: "Copy",
@@ -782,7 +807,7 @@ const LABELS = {
     backToTop: "back to top",
   },
   vi: {
-    sections: { cover: "mở đầu", hello: "giới thiệu", education: "hành trình", skills: "công nghệ", projects: "sản phẩm và học liệu", cases: "chi tiết", facts: "sở thích", thanks: "kết nối" },
+    sections: { cover: "mở đầu", hello: "giới thiệu", education: "hành trình", skills: "công nghệ", projects: "sản phẩm và học liệu", cases: "chi tiết", testimonials: "lời chứng thực", facts: "sở thích", thanks: "kết nối" },
     contents: "Mục lục",
     darkMode: "Giao diện tối",
     switchToLight: "Chuyển sang giao diện sáng",
@@ -809,6 +834,10 @@ const LABELS = {
     tryAgainAnswer: "Thử chọn đáp án khác",
     selectAnswerHint: "Chọn một đáp án để kiểm tra kết quả.",
     factsHeading: "Sở thích",
+    testimonialsHeading: "Lời chứng thực",
+    prevTestimonial: "Lời chứng thực trước",
+    nextTestimonial: "Lời chứng thực tiếp theo",
+    goToTestimonial: (n: number) => `Xem lời chứng thực số ${n}`,
     drawAgain: "vẽ lại",
     contact: "Email công việc",
     copyEmail: "Sao chép email",
@@ -838,7 +867,7 @@ const CSS = `
 .mgn-sheet{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:var(--mgn-h);padding:clamp(76px,8cqi,130px) clamp(18px,5.2cqi,92px) clamp(56px,6cqi,100px);color:var(--fg)}
 .mgn-sheet[data-tone=paper]{--fg:var(--mgn-ink);--muted:var(--theme-muted,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)));--rule:color-mix(in oklab,var(--fg) 16%,var(--mgn-paper));background:var(--mgn-paper)}
 .mgn-sheet[data-tone=night]{--fg:var(--theme-body,#ecebe7);--mgn-pen:var(--mgn-pen-night);--muted:var(--theme-muted,color-mix(in oklab,#ecebe7 62%,var(--mgn-night)));--rule:color-mix(in oklab,var(--fg) 16%,var(--theme-page,var(--mgn-night)));isolation:isolate}
-:root[data-theme=dark] .mgn-sheet :is(.mgn-display,.mgn-edu-t,.mgn-langs h3,.mgn-tech-group-title,.mgn-tech-name){color:var(--theme-heading)}
+:root[data-theme=dark] .mgn-sheet :is(.mgn-display,.mgn-edu-t,.mgn-langs h3,.mgn-tech-group-title,.mgn-tech-name,.mgn-testi-quote,.mgn-testi-name,.mgn-testi-company-name){color:var(--theme-heading)}
 .mgn-sheet>*{width:100%}
 .mgn-sheet-bg{position:absolute;inset:0;z-index:-1;background:var(--theme-page,var(--mgn-night));pointer-events:none}
 .mgn-grain{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.5;mix-blend-mode:multiply;background-image:radial-gradient(color-mix(in oklab,var(--mgn-ink) 9%,transparent) .6px,transparent .7px);background-size:5px 5px}
@@ -1179,6 +1208,46 @@ const CSS = `
 .mgn-case-wrap .mgn-case-note{left:-2%;bottom:2%;transform:rotate(-5deg)}
 .mgn-case-wrap[data-flip=true] .mgn-case-note{left:auto;right:-2%;text-align:right;transform:rotate(5deg)}
 
+/* testimonials */
+.mgn-testi{max-width:1500px;margin:0 auto}
+.mgn-testi-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.mgn-testi-note{font-size:clamp(21px,2.2cqi,32px);max-width:16em;text-align:right;transform:rotate(-2deg);margin-bottom:.3em}
+.mgn-testi-carousel{margin-top:clamp(28px,4cqi,56px)}
+.mgn-testi-stage{position:relative;overflow:hidden;border:1px solid var(--rule);border-radius:clamp(18px,2cqi,28px);background:color-mix(in oklab,var(--fg) 3%,var(--theme-page,var(--mgn-paper)));padding:clamp(26px,4.4cqi,68px) clamp(20px,4.8cqi,76px)}
+.mgn-testi-slide[data-dir="next"]{animation:mgn-testi-in-next .45s cubic-bezier(.2,.8,.2,1)}
+.mgn-testi-slide[data-dir="prev"]{animation:mgn-testi-in-prev .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes mgn-testi-in-next{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes mgn-testi-in-prev{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+.mgn-testi-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.mgn-testi-mark{display:block;width:clamp(38px,4.2cqi,58px);height:auto;color:var(--mgn-pen);opacity:.9}
+.mgn-testi-context{font-size:clamp(19px,1.8cqi,26px);letter-spacing:.01em;transform:rotate(-1.5deg)}
+.mgn-testi-quote{margin:clamp(16px,2.2cqi,28px) 0 0;font-family:var(--mgn-display);font-weight:500;font-size:clamp(1.45rem,3.05cqi,2.85rem);line-height:1.34;letter-spacing:-.012em;color:var(--fg);max-width:34ch}
+.mgn-testi-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 32px;margin-top:clamp(28px,3.8cqi,52px);padding-top:clamp(20px,2.6cqi,32px);border-top:1px solid var(--rule)}
+.mgn-testi-author{display:flex;align-items:center;gap:clamp(14px,1.8cqi,22px);min-width:0}
+.mgn-testi-avatar{position:relative;width:clamp(56px,5.2cqi,74px);aspect-ratio:1;flex:none}
+.mgn-testi-avatar-img{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;background:color-mix(in oklab,var(--fg) 10%,var(--theme-page,var(--mgn-paper)));display:grid;place-items:center;font-family:var(--mgn-display);font-size:clamp(18px,1.8cqi,24px);color:var(--fg)}
+.mgn-testi-avatar-img img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.04);transition:filter .55s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+.mgn-testi-stage:hover .mgn-testi-avatar-img img{filter:grayscale(0) contrast(1);transform:scale(1.05)}
+.mgn-testi-id{display:grid;gap:3px;min-width:0}
+.mgn-testi-name{font-size:clamp(1.05rem,1.3cqi,1.25rem);font-weight:600;line-height:1.25;color:var(--fg)}
+.mgn-testi-role{font-size:clamp(.875rem,1cqi,.95rem);line-height:1.45;color:var(--muted)}
+.mgn-testi-company{display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border:1px solid var(--rule);border-radius:12px;background:color-mix(in oklab,var(--fg) 3.5%,transparent);color:var(--fg);max-width:100%}
+.mgn-testi-logo-svg{width:26px;height:26px;flex:none;display:grid;place-items:center;color:var(--mgn-pen)}
+.mgn-testi-logo-svg svg{display:block;width:100%;height:100%}
+.mgn-testi-logo-img{height:26px;width:auto;max-width:120px;object-fit:contain}
+.mgn-testi-company-name{font-size:clamp(.875rem,1cqi,.95rem);font-weight:600;letter-spacing:.01em;color:var(--fg);white-space:nowrap}
+.mgn-testi-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:clamp(18px,2.2cqi,28px)}
+.mgn-testi-dots{display:flex;align-items:center;gap:2px}
+.mgn-testi-dot{display:grid;place-items:center;min-width:34px;min-height:44px;padding:0 5px}
+.mgn-testi-dot span{display:block;width:9px;height:9px;border-radius:999px;background:color-mix(in oklab,var(--fg) 26%,transparent);transition:width .32s cubic-bezier(.2,.8,.2,1),background-color .25s}
+.mgn-testi-dot:hover span,.mgn-testi-dot:focus-visible span{background:color-mix(in oklab,var(--mgn-pen) 72%,transparent)}
+.mgn-testi-dot[aria-current=true] span{width:30px;background:var(--mgn-pen)}
+.mgn-testi-controls{display:flex;align-items:center;gap:12px}
+.mgn-testi-count{font-variant-numeric:tabular-nums;font-size:.9375rem;color:var(--muted);margin-right:4px}
+.mgn-testi-btn{display:grid;place-items:center;width:46px;height:46px;border:1px solid var(--rule);border-radius:50%;background:color-mix(in oklab,var(--fg) 3%,transparent);color:var(--fg);transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s,background-color .22s,color .22s}
+.mgn-testi-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mgn-testi-btn:hover,.mgn-testi-btn:focus-visible{transform:translateY(-2px);border-color:var(--mgn-pen);background:color-mix(in oklab,var(--mgn-pen) 12%,transparent);color:var(--mgn-pen)}
+
 /* facts */
 .mgn-facts{max-width:1400px;margin:0 auto}
 .mgn-facts-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px}
@@ -1228,7 +1297,8 @@ const CSS = `
   .mgn-sig{right:2%}
   .mgn-row{flex-wrap:wrap;align-content:center;gap:34px 18px}
   .mgn-card{width:clamp(76px,25cqi,170px)}
-  .mgn-deal-head,.mgn-facts-head{flex-direction:column;align-items:flex-start}
+  .mgn-deal-head,.mgn-facts-head,.mgn-testi-head{flex-direction:column;align-items:flex-start}
+  .mgn-testi-note{text-align:left;max-width:none}
   .mgn-facts-head .mgn-hd{order:-1}
   .mgn-deal-note{text-align:left}
   .mgn-fact-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1237,7 +1307,7 @@ const CSS = `
 }
 @container (max-width:700px){.mgn-bar-name{display:none}}
 @container (max-width:640px){
-  .mgn-sheet:is([data-sheet=hello],[data-sheet=education],[data-sheet=skills],[data-sheet=projects],[data-sheet=facts],[data-sheet=thanks]){min-height:0;padding-block:76px 48px}
+  .mgn-sheet:is([data-sheet=hello],[data-sheet=education],[data-sheet=skills],[data-sheet=projects],[data-sheet=testimonials],[data-sheet=facts],[data-sheet=thanks]){min-height:0;padding-block:76px 48px}
   .mgn-two{gap:24px}
   .mgn-traits{max-width:300px}
   .mgn-thanks{min-height:0}
@@ -1266,11 +1336,11 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){
   .mgn-deal{height:auto}
   .mgn-deal-stage{position:relative;height:auto;min-height:var(--mgn-h)}
-  .mgn-hint svg,.mgn-fact:hover svg,.mgn-note-swap{animation:none}
+  .mgn-hint svg,.mgn-fact:hover svg,.mgn-note-swap,.mgn-testi-slide[data-dir]{animation:none}
   .mgn-index,.mgn-index[data-open=true]{transition:none}
   .mgn-tl-card,.mgn-tl-chev,.mgn-tl-more,.mgn-tl-more-body{transition:none}
-  .mgn-portrait-img img,.mgn-tool,.mgn-tech-card,.mgn-links a,.mgn-card>button,.mgn-qr,.mgn-preview-card,.mgn-preview-frame img,.mgn-preview-action svg,.mgn-project-action,.mgn-project-action svg,.mgn-app-lesson,.mgn-app-option,.mgn-lightbox-btn,.mgn-lightbox-link{transition:none}
-  .mgn-tech-card:hover,.mgn-tech-card:focus-visible,.mgn-tech-card[data-on=true],.mgn-links a:hover,.mgn-links a:focus-visible{transform:none}
+  .mgn-portrait-img img,.mgn-testi-avatar-img img,.mgn-testi-dot span,.mgn-testi-btn,.mgn-tool,.mgn-tech-card,.mgn-links a,.mgn-card>button,.mgn-qr,.mgn-preview-card,.mgn-preview-frame img,.mgn-preview-action svg,.mgn-project-action,.mgn-project-action svg,.mgn-app-lesson,.mgn-app-option,.mgn-lightbox-btn,.mgn-lightbox-link{transition:none}
+  .mgn-tech-card:hover,.mgn-tech-card:focus-visible,.mgn-tech-card[data-on=true],.mgn-links a:hover,.mgn-links a:focus-visible,.mgn-testi-btn:hover,.mgn-testi-btn:focus-visible,.mgn-testi-stage:hover .mgn-testi-avatar-img img{transform:none}
   .mgn-preview-card:hover,.mgn-preview-card:active,.mgn-preview-card:hover .mgn-preview-frame img,.mgn-preview-card:hover .mgn-preview-action svg,.mgn-project-action:hover,.mgn-project-action:active,.mgn-project-action:hover svg,.mgn-lightbox-btn:hover,.mgn-lightbox-link:hover{transform:none}
 }
 `
@@ -2760,6 +2830,188 @@ function Case({ info, p, i, flip, labels }: { info: SheetInfo; p: MgnProject; i:
   )
 }
 
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return "?"
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
+function Testimonials({ info, testimonials, note, labels }: {
+  info: SheetInfo; testimonials: MgnTestimonial[]; note: string; labels: MgnLabels
+}) {
+  const [idx, setIdx] = React.useState(0)
+  const [dir, setDir] = React.useState<"next" | "prev" | "">("")
+  const [brokenAvatars, setBrokenAvatars] = React.useState<Record<number, boolean>>({})
+  const swipeStart = React.useRef<number | null>(null)
+  const total = testimonials.length
+  const safeIdx = total > 0 ? idx % total : 0
+  const current = testimonials[safeIdx]
+
+  if (!current) return null
+
+  const go = (nextIdx: number, direction: "next" | "prev") => {
+    setDir(direction)
+    setIdx((nextIdx + total) % total)
+  }
+  const prev = () => go(safeIdx - 1, "prev")
+  const next = () => go(safeIdx + 1, "next")
+
+  const onKeyDown = (ev: React.KeyboardEvent<HTMLDivElement>) => {
+    if (total <= 1) return
+    if (ev.key === "ArrowLeft") {
+      ev.preventDefault()
+      prev()
+    } else if (ev.key === "ArrowRight") {
+      ev.preventDefault()
+      next()
+    }
+  }
+
+  return (
+    <Sheet info={info}>
+      <div className="mgn-testi">
+        <div className="mgn-testi-head">
+          <Heading text={labels.testimonialsHeading} seed={14} />
+          {note && (
+            <div className="mgn-testi-note mgn-hand" data-ink>
+              <span className="mgn-write">{note}</span>
+            </div>
+          )}
+        </div>
+
+        <div
+          className="mgn-testi-carousel"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label={labels.testimonialsHeading}
+          tabIndex={total > 1 ? 0 : undefined}
+          onKeyDown={onKeyDown}
+          data-rise
+        >
+          <div
+            className="mgn-testi-stage"
+            onPointerDown={(ev) => {
+              if (ev.pointerType === "touch") swipeStart.current = ev.clientX
+            }}
+            onPointerUp={(ev) => {
+              if (swipeStart.current === null || total <= 1) return
+              const dx = ev.clientX - swipeStart.current
+              swipeStart.current = null
+              if (dx <= -42) next()
+              else if (dx >= 42) prev()
+            }}
+            onPointerCancel={() => {
+              swipeStart.current = null
+            }}
+          >
+            <article
+              key={safeIdx}
+              className="mgn-testi-slide"
+              data-dir={dir || undefined}
+              aria-live="polite"
+            >
+              <div className="mgn-testi-top">
+                <svg className="mgn-testi-mark" viewBox="0 0 56 42" fill="none" aria-hidden="true">
+                  <path
+                    d="M23.2 4.5C12.6 8.2 6.8 16.5 6.8 27.6c0 6.4 4.2 10.6 9.8 10.6 5.4 0 9.4-3.8 9.4-9.1 0-5.1-3.7-8.7-8.7-8.7-1.4 0-2.7.3-3.7.8.9-5.8 4.8-10.3 11.4-12.7l-1.8-4Zm28 0C40.6 8.2 34.8 16.5 34.8 27.6c0 6.4 4.2 10.6 9.8 10.6 5.4 0 9.4-3.8 9.4-9.1 0-5.1-3.7-8.7-8.7-8.7-1.4 0-2.7.3-3.7.8.9-5.8 4.8-10.3 11.4-12.7l-1.8-4Z"
+                    fill="currentColor"
+                  />
+                </svg>
+                {current.context && <span className="mgn-testi-context mgn-hand">{current.context}</span>}
+              </div>
+
+              <blockquote className="mgn-testi-quote">
+                <Marked text={current.quote} seed={140 + safeIdx} />
+              </blockquote>
+
+              <footer className="mgn-testi-meta">
+                <div className="mgn-testi-author">
+                  <div className="mgn-testi-avatar">
+                    <div className="mgn-testi-avatar-img">
+                      {current.avatar && !brokenAvatars[safeIdx] ? (
+                        <img
+                          src={photo(current.avatar, 240)}
+                          alt={current.name}
+                          loading="lazy"
+                          decoding="async"
+                          onError={() => setBrokenAvatars((prevMap) => ({ ...prevMap, [safeIdx]: true }))}
+                        />
+                      ) : (
+                        <span aria-hidden="true">{initialsOf(current.name)}</span>
+                      )}
+                    </div>
+                    <PenMark kind="oval" seed={160 + safeIdx} padX={5} padY={5} />
+                  </div>
+                  <div className="mgn-testi-id">
+                    <strong className="mgn-testi-name">{current.name}</strong>
+                    <span className="mgn-testi-role">{current.role}</span>
+                  </div>
+                </div>
+
+                {current.company && (
+                  <div className="mgn-testi-company">
+                    {typeof current.companyLogo === "string" ? (
+                      <img className="mgn-testi-logo-img" src={current.companyLogo} alt={current.company} loading="lazy" decoding="async" />
+                    ) : current.companyLogo ? (
+                      <>
+                        <span className="mgn-testi-logo-svg" aria-hidden="true">
+                          {current.companyLogo}
+                        </span>
+                        <span className="mgn-testi-company-name">{current.company}</span>
+                      </>
+                    ) : (
+                      <span className="mgn-testi-company-name">{current.company}</span>
+                    )}
+                  </div>
+                )}
+              </footer>
+            </article>
+          </div>
+
+          {total > 1 && (
+            <div className="mgn-testi-nav">
+              <div className="mgn-testi-dots" role="group" aria-label={labels.testimonialsHeading}>
+                {testimonials.map((t, i) => (
+                  <button
+                    key={t.name + "-" + i}
+                    type="button"
+                    className="mgn-testi-dot"
+                    aria-label={labels.goToTestimonial(i + 1)}
+                    aria-current={i === safeIdx ? "true" : undefined}
+                    onClick={() => {
+                      if (i === safeIdx) return
+                      go(i, i > safeIdx ? "next" : "prev")
+                    }}
+                  >
+                    <span aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+
+              <div className="mgn-testi-controls">
+                <span className="mgn-testi-count" aria-hidden="true">
+                  {pad2(safeIdx + 1)} / {pad2(total)}
+                </span>
+                <button type="button" className="mgn-testi-btn" onClick={prev} aria-label={labels.prevTestimonial}>
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M12.5 4.5L7 10l5.5 5.5" />
+                  </svg>
+                </button>
+                <button type="button" className="mgn-testi-btn" onClick={next} aria-label={labels.nextTestimonial}>
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M7.5 4.5L13 10l-5.5 5.5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </Sheet>
+  )
+}
+
 function Facts({ info, facts, note, labels }: { info: SheetInfo; facts: MgnFact[]; note: string; labels: MgnLabels }) {
   const redraw = (e: React.MouseEvent) => {
     if (reducedMotion()) return
@@ -3027,6 +3279,8 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
     projects = DEFAULT_PROJECTS,
     projectsLayout = "cards",
     projectsEmptyMessage = "",
+    testimonials = DEFAULTS.testimonials,
+    testimonialsNote = DEFAULTS.testimonialsNote,
     facts = DEFAULTS.facts,
     factsNote = DEFAULTS.factsNote,
     thanks = DEFAULTS.thanks,
@@ -3060,6 +3314,8 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
       if (projectsLayout === "cards") projects.forEach((p, i) => push("cases", "case-" + i, p.name.toLowerCase(), p.tone || (i % 2 === 0 ? "night" : "paper"), i))
     } else if (s === "projects") {
       if (projects.length || projectsEmptyMessage) push(s, s, labels.sections[s], "night")
+    } else if (s === "testimonials") {
+      if (testimonials.length) push(s, s, labels.sections[s], "paper")
     } else if (s === "facts") {
       if (facts.length) push(s, s, labels.sections[s], "night")
     }
@@ -3067,7 +3323,7 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
   }
   const previewCounts = projectsLayout === "list" ? projects.map((project) => project.previews?.length ?? 0).join(",") : ""
   const techCounts = techGroups ? techGroups.map((g) => g.items.length).join(",") : ""
-  const animKey = sheets.map((s) => s.info.id + s.info.tone).join("|") + "|" + traits.length + "|" + facts.length + "|" + Number(projects.length > 0) + "|" + projectsLayout + "|" + previewCounts + "|" + techCounts
+  const animKey = sheets.map((s) => s.info.id + s.info.tone).join("|") + "|" + traits.length + "|" + testimonials.length + "|" + facts.length + "|" + Number(projects.length > 0) + "|" + projectsLayout + "|" + previewCounts + "|" + techCounts
 
   const jump = React.useCallback((id: string) => {
     const el = rootRef.current && (rootRef.current.querySelector('[data-sheet="' + id + '"]') as HTMLElement | null)
@@ -3341,6 +3597,8 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
             return <Deal key={info.id} info={info} projects={projects} note={projectsNote} emptyMessage={projectsEmptyMessage} labels={labels} onOpen={(k) => jump("case-" + k)} />
           case "cases":
             return <Case key={info.id} info={info} p={projects[i]} i={i} flip={caseN++ % 2 === 1} labels={labels} />
+          case "testimonials":
+            return <Testimonials key={info.id} info={info} testimonials={testimonials} note={testimonialsNote} labels={labels} />
           case "facts":
             return <Facts key={info.id} info={info} facts={facts} note={factsNote} labels={labels} />
           case "thanks":
