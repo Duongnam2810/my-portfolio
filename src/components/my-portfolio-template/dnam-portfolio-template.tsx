@@ -111,6 +111,8 @@ export type MgnTestimonial = {
   context?: string
 }
 export type MgnLink = { label: string; href: string; icon?: SocialIconKey }
+export type MgnFooterLink = { label: string; section?: MgnSection; href?: string }
+export type MgnSystemStatus = { label?: string; state?: "operational" | "degraded" | "maintenance"; showClock?: boolean }
 export type MgnSection = "cover" | "hello" | "education" | "skills" | "projects" | "cases" | "testimonials" | "facts" | "thanks"
 
 export type MarginaliaPortfolioTemplateProps = {
@@ -167,6 +169,10 @@ export type MarginaliaPortfolioTemplateProps = {
   /** The closing letter; blank lines split paragraphs. */
   letter?: string
   signature?: string
+  /** Optional custom links shown in row 1 of the two-row footer. */
+  footerLinks?: MgnFooterLink[]
+  /** Optional configuration for the real-time system status indicator in the footer. */
+  footerStatus?: MgnSystemStatus
   /** Which sheets to show, in order. */
   sections?: MgnSection[]
   colors?: { paper?: string; night?: string; ink?: string; pen?: string }
@@ -805,6 +811,11 @@ const LABELS = {
     copyEmail: "Copy",
     copied: "copied!",
     backToTop: "back to top",
+    allRightsReserved: "All rights reserved.",
+    statusOperational: "All systems operational",
+    statusOffline: "Connection offline",
+    statusMaintenance: "Scheduled maintenance",
+    footerNavLabel: "Footer navigation",
   },
   vi: {
     sections: { cover: "mở đầu", hello: "giới thiệu", education: "hành trình", skills: "công nghệ", projects: "sản phẩm và học liệu", cases: "chi tiết", testimonials: "lời chứng thực", facts: "sở thích", thanks: "kết nối" },
@@ -843,6 +854,11 @@ const LABELS = {
     copyEmail: "Sao chép email",
     copied: "Đã sao chép",
     backToTop: "Về đầu trang",
+    allRightsReserved: "Bảo lưu mọi quyền.",
+    statusOperational: "Hệ thống hoạt động ổn định",
+    statusOffline: "Mất kết nối mạng",
+    statusMaintenance: "Đang bảo trì hệ thống",
+    footerNavLabel: "Liên kết chân trang",
   },
 }
 type MgnLabels = (typeof LABELS)[keyof typeof LABELS]
@@ -859,15 +875,16 @@ const CSS = `
 .mgn-root :focus-visible{outline:2px dashed var(--mgn-pen);outline-offset:4px;border-radius:6px}
 
 .mgn-display{font-family:var(--mgn-display);font-weight:500;line-height:.92;letter-spacing:-.012em}
-.mgn-hand{font-family:var(--mgn-hand);color:var(--mgn-pen);font-weight:500;line-height:1.02}
-.mgn-p{font-size:clamp(1.0625rem,1.25cqi,1.25rem);line-height:1.65;color:var(--fg)}
+.mgn-hand{font-family:var(--mgn-hand);color:var(--mgn-pen-ink);font-weight:500;line-height:1.02}
+.mgn-p{font-size:clamp(1.0625rem,1.25cqi,1.25rem);line-height:1.65;color:var(--fg);text-wrap:pretty}
 .mgn-muted{color:var(--muted)}
-.mgn-h2{font-size:clamp(2.625rem,7.2cqi,7rem);margin:0;color:var(--fg)}
+.mgn-h2{font-size:clamp(2.625rem,7.2cqi,7rem);margin:0;color:var(--fg);text-wrap:balance}
 
 .mgn-sheet{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:var(--mgn-h);padding:clamp(76px,8cqi,130px) clamp(18px,5.2cqi,92px) clamp(56px,6cqi,100px);color:var(--fg)}
 .mgn-sheet[data-tone=paper]{--fg:var(--mgn-ink);--muted:var(--theme-muted,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)));--rule:color-mix(in oklab,var(--fg) 16%,var(--mgn-paper));background:var(--mgn-paper)}
-.mgn-sheet[data-tone=night]{--fg:var(--theme-body,#ecebe7);--mgn-pen:var(--mgn-pen-night);--muted:var(--theme-muted,color-mix(in oklab,#ecebe7 62%,var(--mgn-night)));--rule:color-mix(in oklab,var(--fg) 16%,var(--theme-page,var(--mgn-night)));isolation:isolate}
-:root[data-theme=dark] .mgn-sheet :is(.mgn-display,.mgn-edu-t,.mgn-langs h3,.mgn-tech-group-title,.mgn-tech-name,.mgn-testi-quote,.mgn-testi-name,.mgn-testi-company-name){color:var(--theme-heading)}
+.mgn-sheet[data-tone=night]{--fg:var(--theme-body,#ecebe7);--mgn-pen:var(--mgn-pen-night);--mgn-pen-ink:var(--mgn-pen-night);--muted:var(--theme-muted,color-mix(in oklab,#ecebe7 62%,var(--mgn-night)));--rule:color-mix(in oklab,var(--fg) 16%,var(--theme-page,var(--mgn-night)));isolation:isolate}
+:root[data-theme=dark] .mgn-sheet{--mgn-pen:var(--mgn-pen-night);--mgn-pen-ink:var(--mgn-pen-night)}
+:root[data-theme=dark] .mgn-sheet :is(.mgn-display,.mgn-edu-t,.mgn-langs h3,.mgn-tech-group-title,.mgn-tech-name,.mgn-testi-quote,.mgn-testi-name,.mgn-testi-company-name,.mgn-foot-wordmark){color:var(--theme-heading)}
 .mgn-sheet>*{width:100%}
 .mgn-sheet-bg{position:absolute;inset:0;z-index:-1;background:var(--theme-page,var(--mgn-night));pointer-events:none}
 .mgn-grain{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.5;mix-blend-mode:multiply;background-image:radial-gradient(color-mix(in oklab,var(--mgn-ink) 9%,transparent) .6px,transparent .7px);background-size:5px 5px}
@@ -909,15 +926,15 @@ const CSS = `
 .mgn-progress{position:absolute;left:0;right:0;bottom:0;height:1px;background:#fff;transform-origin:0 50%;transform:scaleX(0);opacity:.6}
 .mgn-hold{position:sticky;top:0;height:0;z-index:60}
 .mgn-index{position:absolute;left:0;right:0;top:0;height:var(--mgn-h);background:var(--theme-surface,var(--mgn-paper));color:var(--mgn-ink);display:flex;flex-direction:column;justify-content:safe center;padding:70px clamp(18px,5.2cqi,92px) 32px;overflow:auto;overscroll-behavior:contain;clip-path:circle(0% at 50% 0%);visibility:hidden;transition:clip-path .5s cubic-bezier(.7,0,.2,1),visibility 0s .5s}
-:root[data-theme=dark] .mgn-index{--mgn-pen:var(--mgn-pen-night)}
+:root[data-theme=dark] .mgn-index{--mgn-pen:var(--mgn-pen-night);--mgn-pen-ink:var(--mgn-pen-night)}
 .mgn-index[data-open=true]{clip-path:circle(150% at 50% 0%);visibility:visible;transition:clip-path .8s cubic-bezier(.7,0,.2,1),visibility 0s}
 .mgn-index[data-open=true]:has(:focus-visible),.mgn-top:has(:focus-visible)+.mgn-hold .mgn-index[data-open=false]{transition:none}
 .mgn-index ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(var(--rows),auto);gap:clamp(4px,.8cqi,12px) clamp(24px,4cqi,64px)}
 .mgn-index li button{display:flex;align-items:baseline;min-height:44px;padding-block:5px;gap:clamp(12px,2cqi,30px);font-family:var(--mgn-display);font-size:clamp(1.625rem,3.8cqi,3.75rem);line-height:1.12;text-align:left;color:var(--mgn-ink)}
-.mgn-index li button small{font-family:var(--mgn-hand);font-size:.38em;color:var(--mgn-pen);min-width:2.2ch}
+.mgn-index li button small{font-family:var(--mgn-hand);font-size:.38em;color:var(--mgn-pen-ink);min-width:2.2ch}
 .mgn-index li button .mgn-mk .mgn-draw{stroke-dashoffset:1;transition:stroke-dashoffset .55s cubic-bezier(.6,0,.2,1)}
 .mgn-index li button:hover .mgn-draw,.mgn-index li button:focus-visible .mgn-draw{stroke-dashoffset:0}
-.mgn-index-close{position:absolute;top:8px;right:clamp(18px,5.2cqi,92px);min-height:44px;padding-inline:10px;font-size:1rem;color:var(--mgn-pen)}
+.mgn-index-close{position:absolute;top:8px;right:clamp(18px,5.2cqi,92px);min-height:44px;padding-inline:10px;font-size:1rem;color:var(--mgn-pen-ink)}
 .mgn-index-foot{margin-top:clamp(24px,4cqi,56px);font-size:14px;letter-spacing:.06em;color:var(--theme-body,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)))}
 
 /* cover */
@@ -938,10 +955,10 @@ const CSS = `
 .mgn-sig-arrow{position:absolute;right:calc(100% - .55em);top:.5em;width:2.3em;height:auto;aspect-ratio:150/110;stroke-width:2.1}
 .mgn-pill-wrap{position:relative;margin-top:clamp(8px,1.2cqi,18px);align-self:flex-end;margin-right:6%}
 .mgn-pill{position:relative;display:inline-block;padding:.32em 1.1em .36em;border:1.5px solid currentColor;border-radius:999px;font-size:clamp(14px,1.35cqi,19px);font-weight:600;letter-spacing:.02em;color:var(--fg)}
-.mgn-cover-in .mgn-cover-cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(24px,3cqi,44px);padding:8px 16px;border-radius:6px;background:var(--mgn-pen);color:var(--mgn-paper);font-size:1rem;font-weight:500;transition:background .2s}
+.mgn-cover-in .mgn-cover-cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(24px,3cqi,44px);padding:8px 16px;border-radius:6px;background:var(--mgn-pen-ink);color:var(--mgn-paper);font-size:1rem;font-weight:500;transition:background .2s}
 .mgn-cover-cta:hover,.mgn-cover-cta:active{background:var(--mgn-ink)}
 .mgn-cover-meta{position:absolute;left:clamp(18px,5.2cqi,92px);right:clamp(18px,5.2cqi,92px);bottom:clamp(20px,3cqi,40px);width:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:clamp(8px,2cqi,16px);font-size:14px;letter-spacing:.06em;color:var(--muted)}
-.mgn-hint{display:flex;align-items:center;gap:6px;font-family:var(--mgn-hand);font-size:clamp(16px,4cqi,22px);letter-spacing:0;color:var(--mgn-pen);white-space:nowrap}
+.mgn-hint{display:flex;align-items:center;gap:6px;font-family:var(--mgn-hand);font-size:clamp(16px,4cqi,22px);letter-spacing:0;color:var(--mgn-pen-ink);white-space:nowrap}
 .mgn-hint svg{width:22px;height:40px;animation:mgn-bob 2.2s ease-in-out infinite}
 @keyframes mgn-bob{0%,100%{transform:translateY(-3px)}50%{transform:translateY(5px)}}
 
@@ -992,8 +1009,8 @@ const CSS = `
 .mgn-root div.mgn-tl-head{cursor:default}
 .mgn-root .mgn-tl-head:focus-visible{border-radius:inherit;outline-offset:-5px}
 .mgn-tl-period{display:block;font-size:13px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
-.mgn-tl-title{display:block;margin-top:8px;font-weight:600;font-size:clamp(1.125rem,1.9cqi,1.6rem);line-height:1.25;color:var(--fg)}
-.mgn-tl-sum{display:block;margin-top:6px;font-size:clamp(.95rem,1.15cqi,1.0625rem);line-height:1.5;color:var(--muted)}
+.mgn-tl-title{display:block;margin-top:8px;font-weight:600;font-size:clamp(1.125rem,1.9cqi,1.6rem);line-height:1.25;color:var(--fg);text-wrap:balance}
+.mgn-tl-sum{display:block;margin-top:6px;font-size:clamp(.95rem,1.15cqi,1.0625rem);line-height:1.5;color:var(--muted);text-wrap:pretty}
 .mgn-tl-chev{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--rule);border-radius:50%;color:var(--muted);transition:transform .4s cubic-bezier(.2,.8,.2,1),color .3s,border-color .3s}
 .mgn-tl-chev svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mgn-tl-card[data-open=true] .mgn-tl-chev{transform:rotate(180deg);color:var(--lane);border-color:currentColor}
@@ -1010,12 +1027,12 @@ const CSS = `
 .mgn-qr{position:relative;display:block;width:clamp(120px,13cqi,190px);padding:10px;background:#fff;border-radius:10px;box-shadow:0 18px 40px -22px rgba(0,0,0,.35);transform:rotate(-2deg);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .mgn-qr:hover{transform:rotate(0deg) scale(1.06)}
 .mgn-qr svg,.mgn-qr img{display:block;width:100%;height:auto}
-.mgn-qr-tag{position:absolute;left:8px;top:-22px;font-family:var(--mgn-hand);font-size:17px;color:var(--mgn-pen)}
-.mgn-cvnote{position:relative;font-size:clamp(24px,2.6cqi,38px);max-width:7em}
+.mgn-qr-tag{position:absolute;left:8px;top:-22px;font-family:var(--mgn-hand);font-size:17px;color:var(--mgn-pen-ink)}
+.mgn-cvnote{position:relative;font-size:clamp(24px,2.6cqi,38px);max-width:7em;text-wrap:balance}
 .mgn-cvnote svg{display:block;width:clamp(60px,6cqi,90px);height:auto;aspect-ratio:90/60;margin:0 0 6px -6px}
 .mgn-langs{margin-top:clamp(40px,5cqi,80px)}
 .mgn-langs h3{font-family:var(--mgn-display);font-weight:500;font-size:clamp(30px,3.6cqi,56px);margin:0 0 clamp(14px,1.8cqi,24px);color:var(--fg)}
-.mgn-lang{display:grid;grid-template-columns:6.5em 3.5em minmax(0,1fr);align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--rule);font-size:clamp(13px,1.05cqi,15px)}
+.mgn-lang{display:grid;grid-template-columns:minmax(0,auto) auto minmax(80px,1fr);align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--rule);font-size:clamp(13px,1.05cqi,15px)}
 .mgn-lang b{font-weight:500}
 .mgn-lang svg{width:100%;height:16px;overflow:visible}
 
@@ -1033,25 +1050,26 @@ const CSS = `
 .mgn-skill-list{list-style:none;margin:0;padding:0;columns:2;column-gap:clamp(20px,3cqi,48px)}
 .mgn-skill-list li{position:relative;padding:7px 0 7px 18px;break-inside:avoid;font-size:clamp(13px,1.1cqi,16px);border-bottom:1px solid var(--rule);transition:color .3s,padding .3s}
 .mgn-skill-list li::before{content:"";position:absolute;left:2px;top:50%;width:6px;height:6px;border-radius:50%;background:var(--fg);transform:translateY(-50%);transition:background .3s,transform .3s}
-.mgn-skill-list li:hover{padding-left:24px;color:var(--mgn-pen)}
+.mgn-skill-list li:hover{padding-left:24px;color:var(--mgn-pen-ink)}
 .mgn-skill-list li:hover::before{background:var(--mgn-pen);transform:translateY(-50%) scale(1.5)}
 .mgn-more{display:flex;align-items:center;gap:14px;margin-top:clamp(26px,3cqi,40px);font-size:clamp(20px,2cqi,28px)}
 .mgn-more svg{width:clamp(56px,5cqi,74px);height:auto;flex:none}
 .mgn-tech-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
 .mgn-tech-intro{max-width:48ch;margin:clamp(14px,2cqi,24px) 0 0}
-.mgn-tech-note{min-height:2.2em;max-width:34ch;text-align:right;font-size:clamp(20px,2cqi,28px);line-height:1.15}
+.mgn-tech-note{min-height:2.2em;max-width:34ch;text-align:right;font-size:clamp(20px,2cqi,28px);line-height:1.15;text-wrap:balance}
 .mgn-tech-groups{display:grid;gap:clamp(28px,3.8cqi,48px);margin-top:clamp(28px,4cqi,52px)}
 .mgn-tech-group{display:grid;grid-template-columns:minmax(220px,.56fr) minmax(0,1.44fr);gap:clamp(20px,4cqi,56px);align-items:start;border-top:1px solid var(--rule);padding-top:clamp(24px,3.2cqi,42px)}
 .mgn-tech-group-head{min-width:0}
 .mgn-tech-index{display:block;font-size:clamp(18px,1.7cqi,24px);line-height:1.1}
-.mgn-tech-group-title{margin:8px 0 0;font-family:var(--mgn-display);font-weight:500;font-size:clamp(1.625rem,2.7cqi,2.5rem);line-height:1.12;letter-spacing:-.012em;color:var(--fg)}
-.mgn-tech-group-desc{margin:10px 0 0;max-width:34ch;font-size:clamp(.92rem,1.05cqi,1rem);line-height:1.55;color:var(--muted)}
+.mgn-tech-group-title{margin:8px 0 0;font-family:var(--mgn-display);font-weight:500;font-size:clamp(1.625rem,2.7cqi,2.5rem);line-height:1.12;letter-spacing:-.012em;color:var(--fg);text-wrap:balance}
+.mgn-tech-group-desc{margin:10px 0 0;max-width:34ch;font-size:clamp(.92rem,1.05cqi,1rem);line-height:1.55;color:var(--muted);text-wrap:pretty}
 .mgn-tech-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(140px,14.5cqi,176px),1fr));gap:clamp(10px,1.1cqi,14px)}
-.mgn-tech-card{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:11px 13px;border:1px solid var(--rule);border-radius:14px;background:color-mix(in oklab,var(--fg) 3.5%,var(--theme-page,var(--mgn-paper)));text-align:left;transition:transform .24s cubic-bezier(.2,.8,.2,1),border-color .24s,background-color .24s,box-shadow .24s}
+.mgn-tech-card{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:11px 13px;border:1px solid var(--rule);border-radius:14px;background:color-mix(in oklab,var(--fg) 3.5%,var(--theme-page,var(--mgn-paper)));text-align:left;cursor:pointer;transition:transform .24s cubic-bezier(.2,.8,.2,1),border-color .24s,background-color .24s,box-shadow .24s}
 .mgn-tech-card:hover,.mgn-tech-card:focus-visible,.mgn-tech-card[data-on=true]{transform:translateY(-3px);border-color:color-mix(in oklab,var(--mgn-pen) 65%,var(--rule));background:color-mix(in oklab,var(--fg) 7%,var(--theme-page,var(--mgn-paper)));box-shadow:0 14px 28px -22px color-mix(in oklab,var(--mgn-pen) 75%,transparent)}
 .mgn-tech-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;padding:5px;border-radius:9px;background:color-mix(in oklab,var(--fg) 5.5%,transparent);color:var(--fg)}
 .mgn-tech-icon svg{display:block;width:100%;height:100%}
 .mgn-tech-name{min-width:0;font-size:clamp(.875rem,1cqi,.95rem);font-weight:500;line-height:1.25;color:var(--fg)}
+.mgn-tech-inline-note{display:none;margin-top:14px;padding:10px 14px;border:1px solid color-mix(in oklab,var(--mgn-pen) 40%,var(--rule));border-radius:10px;background:color-mix(in oklab,var(--mgn-pen) 8%,transparent);font-size:1.15rem;line-height:1.3}
 
 /* projects deal */
 .mgn-deal{display:block;height:calc(var(--mgn-h) * 2.3);padding:0}
@@ -1068,8 +1086,8 @@ const CSS = `
 .mgn-project-entry[data-media=false]{grid-template-columns:minmax(0,1fr)}
 .mgn-project-meta{min-width:0}
 .mgn-project-kicker{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:.875rem;font-weight:500;line-height:1.4;color:color-mix(in oklab,var(--fg) 72%,transparent)}
-.mgn-project-num{font-variant-numeric:tabular-nums;color:var(--mgn-pen)}
-.mgn-project-name{font-size:clamp(2rem,3.1cqi,3.125rem);line-height:1.08;letter-spacing:-.015em;margin:0;color:var(--theme-heading,var(--fg))}
+.mgn-project-num{font-variant-numeric:tabular-nums;color:var(--mgn-pen-ink)}
+.mgn-project-name{font-size:clamp(2rem,3.1cqi,3.125rem);line-height:1.08;letter-spacing:-.015em;margin:0;color:var(--theme-heading,var(--fg));text-wrap:balance}
 .mgn-project-entry .mgn-p{max-width:48ch;margin:16px 0 0;font-size:clamp(1rem,1.1cqi,1.125rem);line-height:1.65;color:var(--fg)}
 .mgn-project-facts{list-style:none;margin:24px 0 0;padding:0;border-top:1px solid var(--rule);max-width:44ch}
 .mgn-project-facts li{padding:11px 0;border-bottom:1px solid var(--rule);font-size:.9375rem;line-height:1.45;color:color-mix(in oklab,var(--fg) 84%,transparent)}
@@ -1192,7 +1210,7 @@ const CSS = `
 .mgn-stat{display:flex;align-items:center;gap:12px;max-width:15em}
 .mgn-stat-n{font-size:clamp(30px,3.4cqi,52px);padding:.06em .3em;white-space:nowrap}
 .mgn-stat-l{font-size:clamp(14px,.95cqi,14px);line-height:1.45;color:var(--muted)}
-.mgn-visit{display:inline-flex;align-items:center;gap:8px;margin-top:clamp(22px,2.6cqi,36px);font-family:var(--mgn-hand);font-size:clamp(20px,2cqi,28px);color:var(--mgn-pen)}
+.mgn-visit{display:inline-flex;align-items:center;gap:8px;margin-top:clamp(22px,2.6cqi,36px);font-family:var(--mgn-hand);font-size:clamp(20px,2cqi,28px);color:var(--mgn-pen-ink)}
 .mgn-visit svg{width:34px;height:16px;transition:transform .3s}
 .mgn-visit:hover svg{transform:translateX(6px)}
 .mgn-trio{position:relative;width:100%;max-width:620px;aspect-ratio:1/1.08;margin:0 auto;perspective:1400px}
@@ -1211,7 +1229,7 @@ const CSS = `
 /* testimonials */
 .mgn-testi{max-width:1500px;margin:0 auto}
 .mgn-testi-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
-.mgn-testi-note{font-size:clamp(21px,2.2cqi,32px);max-width:16em;text-align:right;transform:rotate(-2deg);margin-bottom:.3em}
+.mgn-testi-note{font-size:clamp(21px,2.2cqi,32px);max-width:16em;text-align:right;transform:rotate(-2deg);margin-bottom:.3em;text-wrap:balance}
 .mgn-testi-carousel{margin-top:clamp(28px,4cqi,56px)}
 .mgn-testi-stage{position:relative;overflow:hidden;border:1px solid var(--rule);border-radius:clamp(18px,2cqi,28px);background:color-mix(in oklab,var(--fg) 3%,var(--theme-page,var(--mgn-paper)));padding:clamp(26px,4.4cqi,68px) clamp(20px,4.8cqi,76px)}
 .mgn-testi-slide[data-dir="next"]{animation:mgn-testi-in-next .45s cubic-bezier(.2,.8,.2,1)}
@@ -1221,7 +1239,7 @@ const CSS = `
 .mgn-testi-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .mgn-testi-mark{display:block;width:clamp(38px,4.2cqi,58px);height:auto;color:var(--mgn-pen);opacity:.9}
 .mgn-testi-context{font-size:clamp(19px,1.8cqi,26px);letter-spacing:.01em;transform:rotate(-1.5deg)}
-.mgn-testi-quote{margin:clamp(16px,2.2cqi,28px) 0 0;font-family:var(--mgn-display);font-weight:500;font-size:clamp(1.45rem,3.05cqi,2.85rem);line-height:1.34;letter-spacing:-.012em;color:var(--fg);max-width:34ch}
+.mgn-testi-quote{margin:clamp(16px,2.2cqi,28px) 0 0;font-family:var(--mgn-display);font-weight:500;font-size:clamp(1.375rem,2.55cqi,2.35rem);line-height:1.36;letter-spacing:-.012em;color:var(--fg);max-width:44ch;text-wrap:pretty}
 .mgn-testi-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 32px;margin-top:clamp(28px,3.8cqi,52px);padding-top:clamp(20px,2.6cqi,32px);border-top:1px solid var(--rule)}
 .mgn-testi-author{display:flex;align-items:center;gap:clamp(14px,1.8cqi,22px);min-width:0}
 .mgn-testi-avatar{position:relative;width:clamp(56px,5.2cqi,74px);aspect-ratio:1;flex:none}
@@ -1246,7 +1264,7 @@ const CSS = `
 .mgn-testi-count{font-variant-numeric:tabular-nums;font-size:.9375rem;color:var(--muted);margin-right:4px}
 .mgn-testi-btn{display:grid;place-items:center;width:46px;height:46px;border:1px solid var(--rule);border-radius:50%;background:color-mix(in oklab,var(--fg) 3%,transparent);color:var(--fg);transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s,background-color .22s,color .22s}
 .mgn-testi-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.mgn-testi-btn:hover,.mgn-testi-btn:focus-visible{transform:translateY(-2px);border-color:var(--mgn-pen);background:color-mix(in oklab,var(--mgn-pen) 12%,transparent);color:var(--mgn-pen)}
+.mgn-testi-btn:hover,.mgn-testi-btn:focus-visible{transform:translateY(-2px);border-color:var(--mgn-pen);background:color-mix(in oklab,var(--mgn-pen) 12%,transparent);color:var(--mgn-pen-ink)}
 
 /* facts */
 .mgn-facts{max-width:1400px;margin:0 auto}
@@ -1274,7 +1292,7 @@ const CSS = `
 .mgn-email{position:relative;justify-self:start;min-height:44px;font-weight:500;font-size:clamp(1rem,1.25cqi,1.125rem);text-align:left;color:var(--fg)}
 .mgn-email .mgn-draw{stroke-dashoffset:1;transition:stroke-dashoffset .5s cubic-bezier(.6,0,.2,1)}
 .mgn-email:hover .mgn-draw,.mgn-email:focus-visible .mgn-draw{stroke-dashoffset:0}
-.mgn-copied{position:absolute;left:100%;top:-.9em;margin-left:10px;font-family:var(--mgn-hand);font-size:20px;color:var(--mgn-pen);white-space:nowrap;opacity:0;transform:translateY(6px) rotate(-6deg);transition:opacity .3s,transform .3s}
+.mgn-copied{position:absolute;left:100%;top:-.9em;margin-left:10px;font-family:var(--mgn-hand);font-size:20px;color:var(--mgn-pen-ink);white-space:nowrap;opacity:0;transform:translateY(6px) rotate(-6deg);transition:opacity .3s,transform .3s}
 .mgn-copied[data-on=true]{opacity:1;transform:translateY(0) rotate(-6deg)}
 .mgn-links{display:flex;flex-wrap:wrap;gap:10px 12px;margin-top:clamp(20px,2.6cqi,34px)}
 .mgn-links a{position:relative;display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:8px 15px 8px 10px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in oklab,var(--fg) 3.5%,var(--theme-page,var(--mgn-paper)));font-size:.9375rem;font-weight:500;color:var(--fg);transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s,background-color .22s,box-shadow .22s}
@@ -1284,12 +1302,34 @@ const CSS = `
 .mgn-letter{font-size:clamp(21px,2.05cqi,30px);line-height:1.22;max-width:21em;justify-self:end}
 .mgn-letter p{margin:0 0 .8em}
 .mgn-signature{position:relative;display:inline-block;font-size:1.5em;margin-top:.2em;transform:rotate(-4deg)}
-.mgn-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;padding-top:clamp(36px,5cqi,70px);margin-top:clamp(36px,5cqi,70px);border-top:1px solid var(--rule);font-size:14px;letter-spacing:.06em;color:var(--muted);max-width:1500px;margin-left:auto;margin-right:auto}
-.mgn-foot button{font-family:var(--mgn-hand);font-size:21px;letter-spacing:0;color:var(--mgn-pen);display:flex;align-items:center;gap:6px}
+.mgn-foot{display:grid;gap:0;margin-top:clamp(40px,5.5cqi,78px);border-top:1px solid var(--rule);max-width:1500px;margin-left:auto;margin-right:auto;color:var(--muted)}
+.mgn-foot-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:18px 28px;padding-block:clamp(20px,2.4cqi,28px)}
+.mgn-foot-row+.mgn-foot-row{border-top:1px solid var(--rule);padding-bottom:0}
+.mgn-foot-brand{display:inline-flex;align-items:center;gap:12px;min-height:44px;text-align:left;color:var(--fg)}
+.mgn-foot-logo{width:30px;height:30px;flex:none;display:grid;place-items:center;border:1px solid color-mix(in oklab,var(--mgn-pen) 45%,var(--rule));border-radius:9px;background:color-mix(in oklab,var(--mgn-pen) 10%,transparent);color:var(--mgn-pen-ink);transition:transform .24s cubic-bezier(.2,.8,.2,1),border-color .24s}
+.mgn-foot-logo svg{width:17px;height:17px;display:block}
+.mgn-foot-brand:hover .mgn-foot-logo,.mgn-foot-brand:focus-visible .mgn-foot-logo{transform:rotate(-8deg) scale(1.05);border-color:var(--mgn-pen)}
+.mgn-foot-brand-text{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.mgn-foot-wordmark{font-family:var(--mgn-display);font-size:clamp(1.2rem,1.5cqi,1.45rem);font-weight:500;line-height:1;letter-spacing:-.012em;color:var(--fg)}
+.mgn-foot-sub{font-size:13px;color:var(--muted)}
+.mgn-foot-nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px clamp(16px,2.2cqi,28px)}
+.mgn-foot-link{display:inline-flex;align-items:center;min-height:40px;font-size:.92rem;font-weight:500;color:var(--muted);transition:color .2s}
+.mgn-foot-link:hover,.mgn-foot-link:focus-visible{color:var(--mgn-pen-ink)}
+.mgn-foot-copy{margin:0;font-size:13.5px;line-height:1.5;color:var(--muted)}
+.mgn-foot-meta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.mgn-sys-status{--st:#22a06b;display:inline-flex;align-items:center;gap:9px;padding:6px 13px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in oklab,var(--fg) 3%,transparent);font-size:13px;line-height:1.3;color:var(--fg)}
+.mgn-sys-status[data-state=degraded]{--st:#d9822b}
+.mgn-sys-status[data-state=maintenance]{--st:var(--mgn-pen)}
+.mgn-sys-dot{position:relative;width:8px;height:8px;flex:none;border-radius:50%;background:var(--st)}
+.mgn-sys-dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;background:var(--st);opacity:.38;animation:mgn-status-ping 2.4s cubic-bezier(0,0,.2,1) infinite}
+@keyframes mgn-status-ping{0%{transform:scale(.65);opacity:.5}75%,100%{transform:scale(2.1);opacity:0}}
+.mgn-sys-time{padding-left:8px;border-left:1px solid var(--rule);font-variant-numeric:tabular-nums;color:var(--muted)}
+.mgn-foot-top-btn{font-family:var(--mgn-hand);font-size:21px;letter-spacing:0;color:var(--mgn-pen-ink);display:inline-flex;align-items:center;gap:6px;min-height:40px}
 
 @container (max-width:860px){
   .mgn-two,.mgn-edu,.mgn-skills-top,.mgn-skills-low,.mgn-tech-group,.mgn-case,.mgn-thanks{grid-template-columns:minmax(0,1fr)}
-  .mgn-tech-note{text-align:left;max-width:none}
+  .mgn-tech-note{display:none}
+  .mgn-tech-inline-note{display:block}
   .mgn-case-wrap[data-flip=true] .mgn-case-copy{order:0}
   .mgn-books{justify-self:start;width:min(80%,320px)}
   .mgn-letter{justify-self:start}
@@ -1319,28 +1359,30 @@ const CSS = `
 }
 @container (max-width:520px){
   .mgn-tl{--k:.78}
-  .mgn-bar{grid-template-columns:auto minmax(0,1fr);font-size:11px}
+  .mgn-bar{grid-template-columns:auto minmax(0,1fr);font-size:12px}
   .mgn-bar>:first-child{display:none}
   .mgn-bar>:nth-child(2){justify-self:start}
   .mgn-bar-right{gap:8px}
   .mgn-bar-sec{font-size:16px}
+  .mgn-cover-meta{flex-wrap:wrap;justify-content:space-between;row-gap:10px;font-size:12px}
+  .mgn-cover-meta .mgn-hint{order:3;width:100%;justify-content:center;padding-top:4px}
   .mgn-skill-list{columns:1}
   .mgn-index ol{grid-template-columns:minmax(0,1fr);grid-auto-flow:row;grid-template-rows:none}
   .mgn-card{width:23cqi}
   .mgn-row{gap:22px 12px}
   .mgn-deal-stage{padding-top:64px}
   .mgn-card-tag{display:none}
-  .mgn-lang{grid-template-columns:5.5em 3em minmax(0,1fr)}
+  .mgn-lang{grid-template-columns:minmax(0,1.4fr) auto minmax(56px,1fr)}
   .mgn-qr-wrap{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){
   .mgn-deal{height:auto}
   .mgn-deal-stage{position:relative;height:auto;min-height:var(--mgn-h)}
-  .mgn-hint svg,.mgn-fact:hover svg,.mgn-note-swap,.mgn-testi-slide[data-dir]{animation:none}
+  .mgn-hint svg,.mgn-fact:hover svg,.mgn-note-swap,.mgn-testi-slide[data-dir],.mgn-sys-dot::after{animation:none}
   .mgn-index,.mgn-index[data-open=true]{transition:none}
   .mgn-tl-card,.mgn-tl-chev,.mgn-tl-more,.mgn-tl-more-body{transition:none}
-  .mgn-portrait-img img,.mgn-testi-avatar-img img,.mgn-testi-dot span,.mgn-testi-btn,.mgn-tool,.mgn-tech-card,.mgn-links a,.mgn-card>button,.mgn-qr,.mgn-preview-card,.mgn-preview-frame img,.mgn-preview-action svg,.mgn-project-action,.mgn-project-action svg,.mgn-app-lesson,.mgn-app-option,.mgn-lightbox-btn,.mgn-lightbox-link{transition:none}
-  .mgn-tech-card:hover,.mgn-tech-card:focus-visible,.mgn-tech-card[data-on=true],.mgn-links a:hover,.mgn-links a:focus-visible,.mgn-testi-btn:hover,.mgn-testi-btn:focus-visible,.mgn-testi-stage:hover .mgn-testi-avatar-img img{transform:none}
+  .mgn-portrait-img img,.mgn-testi-avatar-img img,.mgn-testi-dot span,.mgn-testi-btn,.mgn-foot-logo,.mgn-foot-link,.mgn-tool,.mgn-tech-card,.mgn-links a,.mgn-card>button,.mgn-qr,.mgn-preview-card,.mgn-preview-frame img,.mgn-preview-action svg,.mgn-project-action,.mgn-project-action svg,.mgn-app-lesson,.mgn-app-option,.mgn-lightbox-btn,.mgn-lightbox-link{transition:none}
+  .mgn-tech-card:hover,.mgn-tech-card:focus-visible,.mgn-tech-card[data-on=true],.mgn-links a:hover,.mgn-links a:focus-visible,.mgn-testi-btn:hover,.mgn-testi-btn:focus-visible,.mgn-testi-stage:hover .mgn-testi-avatar-img img,.mgn-foot-brand:hover .mgn-foot-logo,.mgn-foot-brand:focus-visible .mgn-foot-logo{transform:none}
   .mgn-preview-card:hover,.mgn-preview-card:active,.mgn-preview-card:hover .mgn-preview-frame img,.mgn-preview-card:hover .mgn-preview-action svg,.mgn-project-action:hover,.mgn-project-action:active,.mgn-project-action:hover svg,.mgn-lightbox-btn:hover,.mgn-lightbox-link:hover{transform:none}
 }
 `
@@ -1391,22 +1433,43 @@ function PenMark({ kind, seed = 1, padX = 10, padY = 6 }: { kind: MarkKind; seed
   )
 }
 
-/** Text with *underlined* and [circled] phrases. */
+/** Text with *underlined* and [circled] phrases, keeping trailing punctuation attached. */
 function Marked({ text, seed = 1 }: { text: string; seed?: number }) {
-  return (
-    <>
-      {parseMarks(text).map((m, i) =>
-        m.mark ? (
-          <span key={i} className="mgn-mk">
-            {m.text}
-            <PenMark kind={m.mark} seed={seed + i} padX={m.mark === "oval" ? 9 : 1} padY={m.mark === "oval" ? 4 : 7} />
-          </span>
-        ) : (
-          <React.Fragment key={i}>{m.text}</React.Fragment>
-        ),
-      )}
-    </>
-  )
+  const runs = parseMarks(text)
+  const nodes: React.ReactNode[] = []
+  for (let i = 0; i < runs.length; i++) {
+    const m = runs[i]
+    if (!m.mark) {
+      nodes.push(<React.Fragment key={i}>{m.text}</React.Fragment>)
+      continue
+    }
+    let punct = ""
+    const next = runs[i + 1]
+    if (next && !next.mark) {
+      const match = /^([.,;:!?…]+)/.exec(next.text)
+      if (match) {
+        punct = match[1]
+        runs[i + 1] = { ...next, text: next.text.slice(punct.length) }
+      }
+    }
+    const markEl = (
+      <span className="mgn-mk">
+        {m.text}
+        <PenMark kind={m.mark} seed={seed + i} padX={m.mark === "oval" ? 9 : 1} padY={m.mark === "oval" ? 4 : 7} />
+      </span>
+    )
+    nodes.push(
+      punct ? (
+        <span key={i} style={{ whiteSpace: "nowrap" }}>
+          {markEl}
+          {punct}
+        </span>
+      ) : (
+        <React.Fragment key={i}>{markEl}</React.Fragment>
+      ),
+    )
+  }
+  return <>{nodes}</>
 }
 
 /** Word-wrapped text split into masked characters for the rise-in. */
@@ -2070,6 +2133,8 @@ function JourneyItem({ entry, index, first, last, lane, merge, fork }: {
 }) {
   const [hover, setHover] = React.useState(false)
   const [pinned, setPinned] = React.useState(false)
+  const hoverTimer = React.useRef(0)
+  React.useEffect(() => () => window.clearTimeout(hoverTimer.current), [])
   const id = React.useId()
   const note = entry.summary || entry.place
   const placeInMore = !!(entry.summary && entry.place)
@@ -2122,9 +2187,14 @@ function JourneyItem({ entry, index, first, last, lane, merge, fork }: {
         data-open={open}
         data-more={hasMore}
         onPointerEnter={(ev) => {
-          if (ev.pointerType === "mouse") setHover(true)
+          if (ev.pointerType !== "mouse") return
+          window.clearTimeout(hoverTimer.current)
+          hoverTimer.current = window.setTimeout(() => setHover(true), 180)
         }}
-        onPointerLeave={() => setHover(false)}
+        onPointerLeave={() => {
+          window.clearTimeout(hoverTimer.current)
+          setHover(false)
+        }}
       >
         {hasMore ? (
           <button
@@ -2283,47 +2353,57 @@ function Skills({ info, tools, techGroups, toolNote, intro, skills, books, books
             )}
           </div>
           <div className="mgn-tech-groups" onPointerLeave={() => setHoverKey(null)}>
-            {techGroups.map((group, gi) => (
-              <section key={group.title} className="mgn-tech-group" aria-labelledby={`mgn-tg-${gi}`} data-rise>
-                <div className="mgn-tech-group-head">
-                  <span className="mgn-tech-index mgn-hand">
-                    {pad2(gi + 1)} · {group.items.length} {techCountLabel}
-                  </span>
-                  <h3 id={`mgn-tg-${gi}`} className="mgn-tech-group-title">
-                    {group.title}
-                  </h3>
-                  {group.description && <p className="mgn-tech-group-desc">{group.description}</p>}
-                </div>
-                <div className="mgn-tech-grid">
-                  {group.items.map((item, ii) => {
-                    const key = `${gi}-${ii}`
-                    const isOn = activeKey === key
-                    return (
-                      <button
-                        key={item.name + "-" + ii}
-                        type="button"
-                        className="mgn-tech-card"
-                        data-on={isOn}
-                        aria-pressed={pinnedKey === key}
-                        onPointerEnter={(ev) => {
-                          if (ev.pointerType === "mouse") setHoverKey(key)
-                        }}
-                        onFocus={() => setHoverKey(key)}
-                        onBlur={() => setHoverKey((prev) => (prev === key ? null : prev))}
-                        onClick={() => {
-                          setPinnedKey((prev) => (prev === key ? null : key))
-                        }}
-                      >
-                        <span className="mgn-tech-icon">
-                          <TechIcon name={item.icon} />
-                        </span>
-                        <span className="mgn-tech-name">{item.name}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </section>
-            ))}
+            {techGroups.map((group, gi) => {
+              const groupActive = activeItem && activeKey?.startsWith(`${gi}-`) ? activeItem : null
+              return (
+                <section key={group.title} className="mgn-tech-group" aria-labelledby={`mgn-tg-${gi}`} data-rise>
+                  <div className="mgn-tech-group-head">
+                    <span className="mgn-tech-index mgn-hand">
+                      {pad2(gi + 1)} · {group.items.length} {techCountLabel}
+                    </span>
+                    <h3 id={`mgn-tg-${gi}`} className="mgn-tech-group-title">
+                      {group.title}
+                    </h3>
+                    {group.description && <p className="mgn-tech-group-desc">{group.description}</p>}
+                  </div>
+                  <div>
+                    <div className="mgn-tech-grid">
+                      {group.items.map((item, ii) => {
+                        const key = `${gi}-${ii}`
+                        const isOn = activeKey === key
+                        return (
+                          <button
+                            key={item.name + "-" + ii}
+                            type="button"
+                            className="mgn-tech-card"
+                            data-on={isOn}
+                            aria-pressed={pinnedKey === key}
+                            onPointerEnter={(ev) => {
+                              if (ev.pointerType === "mouse") setHoverKey(key)
+                            }}
+                            onFocus={() => setHoverKey(key)}
+                            onBlur={() => setHoverKey((prev) => (prev === key ? null : prev))}
+                            onClick={() => {
+                              setPinnedKey((prev) => (prev === key ? null : key))
+                            }}
+                          >
+                            <span className="mgn-tech-icon">
+                              <TechIcon name={item.icon} />
+                            </span>
+                            <span className="mgn-tech-name">{item.name}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    {groupActive && (
+                      <div className="mgn-tech-inline-note mgn-hand" aria-live="polite">
+                        {groupActive.name + (groupActive.note ? " — " + groupActive.note : "")}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )
+            })}
           </div>
         </div>
       </Sheet>
@@ -3059,9 +3139,53 @@ function inferSocialIcon(link: MgnLink): SocialIconKey {
   return "link"
 }
 
-function Thanks({ info, thanks, portrait, name, email, links, letter, signature, title, year, docLabel, labels, onTop }: {
-  info: SheetInfo; thanks: string; portrait: string; name: string; email: string; links: MgnLink[]; letter: string
-  signature: string; title: string; year: string; docLabel: string; labels: MgnLabels; onTop: () => void
+function SystemStatusPill({ status, labels }: { status?: MgnSystemStatus; labels: MgnLabels }) {
+  const [online, setOnline] = React.useState(true)
+  const [clock, setClock] = React.useState("")
+  const showClock = status?.showClock !== false
+
+  React.useEffect(() => {
+    const syncOnline = () => setOnline(typeof navigator === "undefined" ? true : navigator.onLine)
+    syncOnline()
+    window.addEventListener("online", syncOnline)
+    window.addEventListener("offline", syncOnline)
+
+    let id = 0
+    if (showClock) {
+      const fmt = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
+      const tick = () => setClock(fmt.format(new Date()))
+      tick()
+      id = window.setInterval(tick, 1000)
+    }
+
+    return () => {
+      window.removeEventListener("online", syncOnline)
+      window.removeEventListener("offline", syncOnline)
+      if (id) window.clearInterval(id)
+    }
+  }, [showClock])
+
+  const state: "operational" | "degraded" | "maintenance" = !online ? "degraded" : (status?.state ?? "operational")
+  const text = !online
+    ? labels.statusOffline
+    : status?.label || (state === "maintenance" ? labels.statusMaintenance : labels.statusOperational)
+
+  return (
+    <div className="mgn-sys-status" data-state={state}>
+      <span className="mgn-sys-dot" aria-hidden="true" />
+      <span role="status" aria-live="polite">
+        {text}
+      </span>
+      {showClock && clock && <time className="mgn-sys-time">{clock}</time>}
+    </div>
+  )
+}
+
+function Thanks({ info, thanks, portrait, name, role, email, links, letter, signature, title, year, docLabel, labels, navItems, footerLinks, footerStatus, onJump, onTop }: {
+  info: SheetInfo; thanks: string; portrait: string; name: string; role: string; email: string; links: MgnLink[]; letter: string
+  signature: string; title: string; year: string; docLabel: string; labels: MgnLabels
+  navItems: { id: string; label: string }[]; footerLinks?: MgnFooterLink[]; footerStatus?: MgnSystemStatus
+  onJump: (id: string) => void; onTop: () => void
 }) {
   const [copied, setCopied] = React.useState(false)
   const timer = React.useRef(0)
@@ -3079,6 +3203,12 @@ function Thanks({ info, thanks, portrait, name, email, links, letter, signature,
     else mail()
   }
   const paras = letter.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean)
+  const resolvedFooterLinks: MgnFooterLink[] = footerLinks && footerLinks.length > 0
+    ? footerLinks
+    : navItems
+        .filter((it) => it.id !== "cover" && it.id !== "thanks")
+        .slice(0, 5)
+        .map((it) => ({ label: it.label, section: it.id as MgnSection }))
   return (
     <Sheet info={info}>
       <div className="mgn-thanks">
@@ -3133,18 +3263,51 @@ function Thanks({ info, thanks, portrait, name, email, links, letter, signature,
         </div>
       </div>
       <footer className="mgn-foot">
-        <span>
-          {title} {year}
-        </span>
-        <span>{docLabel}</span>
-        <span>{name}</span>
-        <button onClick={onTop}>
-          {labels.backToTop}
-          <svg viewBox="0 0 16 22" width="14" height="20" className="mgn-ink" aria-hidden="true">
-            <path d="M8 20C6 14 10 8 8 3" />
-            <path d="M3 8l5-5 5 5" />
-          </svg>
-        </button>
+        <div className="mgn-foot-row">
+          <button type="button" className="mgn-foot-brand" onClick={onTop} aria-label={`${title} — ${labels.backToTop}`}>
+            <span className="mgn-foot-logo" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d={sparklePath(12, 12, 9)} fill="currentColor" />
+              </svg>
+            </span>
+            <span className="mgn-foot-brand-text">
+              <span className="mgn-foot-wordmark">{title}</span>
+              <span className="mgn-foot-sub">{role || docLabel}</span>
+            </span>
+          </button>
+
+          {resolvedFooterLinks.length > 0 && (
+            <nav className="mgn-foot-nav" aria-label={labels.footerNavLabel}>
+              {resolvedFooterLinks.map((fl, i) =>
+                fl.section ? (
+                  <button key={fl.label + "-" + i} type="button" className="mgn-foot-link" onClick={() => onJump(fl.section!)}>
+                    {fl.label}
+                  </button>
+                ) : fl.href ? (
+                  <a key={fl.label + "-" + i} className="mgn-foot-link" href={fl.href} target="_blank" rel="noreferrer">
+                    {fl.label}
+                  </a>
+                ) : null,
+              )}
+            </nav>
+          )}
+        </div>
+
+        <div className="mgn-foot-row">
+          <p className="mgn-foot-copy">
+            © {year} {name}. {labels.allRightsReserved}
+          </p>
+          <div className="mgn-foot-meta">
+            <SystemStatusPill status={footerStatus} labels={labels} />
+            <button type="button" className="mgn-foot-top-btn" onClick={onTop}>
+              {labels.backToTop}
+              <svg viewBox="0 0 16 22" width="14" height="20" className="mgn-ink" aria-hidden="true">
+                <path d="M8 20C6 14 10 8 8 3" />
+                <path d="M3 8l5-5 5 5" />
+              </svg>
+            </button>
+          </div>
+        </div>
       </footer>
     </Sheet>
   )
@@ -3287,6 +3450,8 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
     email = DEFAULTS.email,
     links = DEFAULTS.links,
     letter = DEFAULTS.letter,
+    footerLinks,
+    footerStatus,
     sections = DEFAULTS.sections,
     inkTrail = true,
     height = "100svh",
@@ -3562,6 +3727,7 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
     "--mgn-night": colors.night,
     "--mgn-ink": `var(--theme-body, ${colors.ink})`,
     "--mgn-pen": colors.pen,
+    "--mgn-pen-ink": props.colors?.pen ?? "#4f55cc",
     "--mgn-pen-night": props.colors?.pen ?? "#b1adff",
     "--mgn-h": height,
     "--mgn-portrait-position": portraitPosition,
@@ -3603,8 +3769,8 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
             return <Facts key={info.id} info={info} facts={facts} note={factsNote} labels={labels} />
           case "thanks":
             return (
-              <Thanks key={info.id} info={info} thanks={thanks} portrait={portrait} name={name} email={email} links={links} letter={letter}
-                signature={signature} title={title} year={year} docLabel={docLabel} labels={labels} onTop={toTop} />
+              <Thanks key={info.id} info={info} thanks={thanks} portrait={portrait} name={name} role={role} email={email} links={links} letter={letter}
+                signature={signature} title={title} year={year} docLabel={docLabel} labels={labels} navItems={items} footerLinks={footerLinks} footerStatus={footerStatus} onJump={jump} onTop={toTop} />
             )
           default:
             return null

@@ -110,7 +110,7 @@ export default function Demo() {
           ],
         },
       ]}
-      toolNote="Di chuột hoặc chọn một công nghệ để xem thêm."
+      toolNote="Chọn một công nghệ để xem mô tả."
       skillsIntro="Các ngôn ngữ, framework, công cụ và AI Agent tôi sử dụng trong phát triển phần mềm và xây dựng học liệu."
       books={[]}
       projectsLayout="list"
@@ -274,6 +274,18 @@ export default function Demo() {
         { label: "Zalo", href: "https://zalo.me/", icon: "zalo" },
       ]}
       letter={"Cảm ơn bạn đã ghé qua.\n\nNếu muốn trao đổi về việc dạy Tin học hoặc một sản phẩm công nghệ, bạn có thể gửi email cho tôi."}
+      footerLinks={[
+        { label: "Giới thiệu", section: "hello" },
+        { label: "Hành trình", section: "education" },
+        { label: "Công nghệ", section: "skills" },
+        { label: "Sản phẩm", section: "projects" },
+        { label: "Lời chứng thực", section: "testimonials" },
+      ]}
+      footerStatus={{
+        label: "Hệ thống hoạt động ổn định",
+        state: "operational",
+        showClock: true,
+      }}
       fonts={{
         href: "https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Playfair+Display:wght@600;700&display=swap",
         display: "'Playfair Display', Georgia, serif",
