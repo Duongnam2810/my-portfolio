@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Portfolio — Dương Tấn Nam (`dnam2810`)
 
-## Getting Started
+Website cá nhân xây dựng bằng **Next.js 16 (App Router + Cache Components)**, **Supabase** và **Vercel**, bao gồm mục **Trò chơi PowerPoint tương tác** chạy trực tiếp gói HTML5 xuất từ iSpring trên trình duyệt ở tỷ lệ 16:9.
 
-First, run the development server:
+## Khởi chạy local
+
+1. Sao chép `.env.example` thành `.env.local` và điền thông tin Supabase project.
+2. Chạy migration SQL trong `supabase/migrations/20261211_powerpoint_games.sql` trên Supabase SQL Editor.
+3. Chạy dev server:
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Upload trò chơi PowerPoint (iSpring HTML5)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Đặt `anhnen.webp` (ảnh bìa 16:9) và `thongtin.json` (tùy chọn, xem mẫu ở `scripts/thongtin.example.json`) cạnh `index.html` / `story.html`, rồi chạy:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+# Kiểm tra trước (không upload)
+npm run upload:game -- --slug ten-game --source "./duong-dan/ten-game.zip" --dry-run
 
-## Learn More
+# Upload trọn gói lên Supabase Storage + cập nhật DB + tự dọn version cũ
+npm run upload:game -- --slug ten-game --source "./duong-dan/ten-game.zip"
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# Chỉ cập nhật ảnh bìa hoặc metadata (không upload lại gói game)
+npm run upload:game -- --slug ten-game --cover "./duong-dan/anhnen.webp"
+npm run upload:game -- --slug ten-game --meta "./duong-dan/thongtin.json"
+```
