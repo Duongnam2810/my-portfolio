@@ -68,7 +68,7 @@ export default function Demo({
           items: [
             { name: "TypeScript", icon: "typescript", note: "JavaScript có kiểm soát kiểu dữ liệu" },
             { name: "JavaScript", icon: "javascript", note: "Tương tác và xử lý phía trình duyệt" },
-            { name: "Python", icon: "python", note: "Ngôn ngữ lập trình và giảng dạy thuật toán" },
+            { name: "Python", icon: "python", note: "Lập trình và giảng dạy thuật toán" },
             { name: "C#", icon: "csharp", note: "Phát triển ứng dụng và API trên .NET" },
             { name: "PHP", icon: "php", note: "Lập trình web phía máy chủ" },
             { name: "HTML", icon: "html5", note: "Ngôn ngữ đánh dấu cấu trúc trang web" },
@@ -104,6 +104,7 @@ export default function Demo({
             { name: "Canva", icon: "canva", note: "Thiết kế học liệu và hình ảnh trực quan" },
             { name: "Adobe Photoshop", icon: "photoshop", note: "Xử lý và chỉnh sửa hình ảnh" },
             { name: "Adobe Illustrator", icon: "illustrator", note: "Thiết kế đồ họa vector" },
+            { name: "Ispring", icon: "ispring", note: "Thiết kế bài giảng tương tác" },
           ],
         },
         {
@@ -276,15 +277,11 @@ export default function Demo({
         { label: "Sản phẩm", section: "projects" },
         { label: "Lời chứng thực", section: "testimonials" },
       ]}
-      footerStatus={{
-        label: "Hệ thống hoạt động ổn định",
-        state: "operational",
-        showClock: true,
-      }}
+      showVisitCount={true}
       fonts={{
-        href: "https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Playfair+Display:wght@600;700&display=swap",
-        display: "'Playfair Display', Georgia, serif",
-        hand: "'Patrick Hand', 'Segoe Print', 'Segoe UI', cursive",
+        href: null,
+        display: "var(--font-playfair-display), Georgia, serif",
+        hand: "var(--font-pangolin), 'Segoe Print', 'Segoe UI', cursive",
         body: "var(--font-geist-sans), 'Segoe UI', sans-serif",
       }}
     />

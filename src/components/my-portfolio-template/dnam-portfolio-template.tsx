@@ -5,6 +5,7 @@ import { createPortal } from "react-dom"
 import Image from "next/image"
 import Link from "next/link"
 import ThemeToggle from "@/src/components/theme-toggle"
+import VisitCounter from "@/src/components/visit-counter"
 import { SocialIcon, TechIcon, type SocialIconKey, type TechIconKey } from "./tech-icons"
 import gsap from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
@@ -180,6 +181,8 @@ export type MarginaliaPortfolioTemplateProps = {
   footerLinks?: MgnFooterLink[]
   /** Optional configuration for the real-time system status indicator in the footer. */
   footerStatus?: MgnSystemStatus
+  /** Show the website visit counter pill in the footer. */
+  showVisitCount?: boolean
   /** Which sheets to show, in order. */
   sections?: MgnSection[]
   colors?: { paper?: string; night?: string; ink?: string; pen?: string }
@@ -1227,6 +1230,9 @@ const CSS = `
 .mgn-sys-dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;background:var(--st);opacity:.38;animation:mgn-status-ping 2.4s cubic-bezier(0,0,.2,1) infinite}
 @keyframes mgn-status-ping{0%{transform:scale(.65);opacity:.5}75%,100%{transform:scale(2.1);opacity:0}}
 .mgn-sys-time{padding-left:8px;border-left:1px solid var(--rule);font-variant-numeric:tabular-nums;color:var(--muted)}
+.mgn-visit-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in oklab,var(--fg) 3%,transparent);font-size:13px;line-height:1.3;color:var(--fg)}
+.mgn-visit-pill svg{width:15px;height:15px;flex:none;color:var(--mgn-pen-ink)}
+.mgn-visit-num{font-weight:600;font-variant-numeric:tabular-nums}
 .mgn-foot-top-btn{font-family:var(--mgn-hand);font-size:21px;letter-spacing:0;color:var(--mgn-pen-ink);display:inline-flex;align-items:center;gap:6px;min-height:44px;padding-inline:4px}
 
 @container (max-width:860px){
@@ -3121,10 +3127,10 @@ function SystemStatusPill({ status, labels }: { status?: MgnSystemStatus; labels
   )
 }
 
-function Thanks({ info, thanks, portrait, name, role, email, links, letter, signature, title, year, docLabel, labels, navItems, footerLinks, footerStatus, onJump, onTop }: {
+function Thanks({ info, thanks, portrait, name, role, email, links, letter, signature, title, year, docLabel, locale, labels, navItems, footerLinks, footerStatus, showVisitCount, onJump, onTop }: {
   info: SheetInfo; thanks: string; portrait: string; name: string; role: string; email: string; links: MgnLink[]; letter: string
-  signature: string; title: string; year: string; docLabel: string; labels: MgnLabels
-  navItems: { id: string; label: string }[]; footerLinks?: MgnFooterLink[]; footerStatus?: MgnSystemStatus
+  signature: string; title: string; year: string; docLabel: string; locale: "en" | "vi"; labels: MgnLabels
+  navItems: { id: string; label: string }[]; footerLinks?: MgnFooterLink[]; footerStatus?: MgnSystemStatus; showVisitCount?: boolean
   onJump: (id: string) => void; onTop: () => void
 }) {
   const [copied, setCopied] = React.useState(false)
@@ -3254,6 +3260,7 @@ function Thanks({ info, thanks, portrait, name, role, email, links, letter, sign
             © {year} {name}. {labels.allRightsReserved}
           </p>
           <div className="mgn-foot-meta">
+            {showVisitCount && <VisitCounter locale={locale} />}
             {footerStatus && footerStatus.enabled !== false && (
               <SystemStatusPill status={footerStatus} labels={labels} />
             )}
@@ -3411,6 +3418,7 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
     letter = DEFAULTS.letter,
     footerLinks,
     footerStatus,
+    showVisitCount = false,
     sections = DEFAULTS.sections,
     inkTrail = true,
     height = "100svh",
@@ -3739,7 +3747,7 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
           case "thanks":
             return (
               <Thanks key={info.id} info={info} thanks={thanks} portrait={portrait} name={name} role={role} email={email} links={links} letter={letter}
-                signature={signature} title={title} year={year} docLabel={docLabel} labels={labels} navItems={items} footerLinks={footerLinks} footerStatus={footerStatus} onJump={jump} onTop={toTop} />
+                signature={signature} title={title} year={year} docLabel={docLabel} locale={locale} labels={labels} navItems={items} footerLinks={footerLinks} footerStatus={footerStatus} showVisitCount={showVisitCount} onJump={jump} onTop={toTop} />
             )
           default:
             return null
