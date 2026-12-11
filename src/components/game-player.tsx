@@ -24,6 +24,8 @@ export default function GamePlayer({
   allGames: PowerPointGame[];
 }) {
   const stageRef = React.useRef<FullscreenCapableElement | null>(null);
+  const iframeRef = React.useRef<HTMLIFrameElement | null>(null);
+  const isStoppedRef = React.useRef(false);
   const iframeSrc = getGameIframeSrc(game);
   const isPlayable = Boolean(iframeSrc);
 
@@ -37,6 +39,66 @@ export default function GamePlayer({
   const isLoading = Boolean(runKey && loadedRunKey !== runKey && erroredRunKey !== runKey);
   const hasError = Boolean(runKey && erroredRunKey === runKey);
   const isFullscreen = isNativeFullscreen || isPseudoFullscreen;
+
+  const stopIframeMedia = React.useCallback(() => {
+    const iframe = iframeRef.current;
+    if (!iframe || isStoppedRef.current) return;
+    isStoppedRef.current = true;
+
+    const muteDocument = (doc: Document) => {
+      doc.querySelectorAll<HTMLMediaElement>("audio, video").forEach((media) => {
+        try {
+          media.pause();
+          media.muted = true;
+          media.removeAttribute("src");
+          media.load();
+        } catch {
+          // Ignore detached media errors.
+        }
+      });
+      doc.querySelectorAll("iframe").forEach((nested) => {
+        try {
+          if (nested.contentDocument) muteDocument(nested.contentDocument);
+          nested.src = "about:blank";
+        } catch {
+          // Ignore cross-origin nested frames.
+        }
+      });
+    };
+
+    try {
+      const win = iframe.contentWindow;
+      const doc = iframe.contentDocument || win?.document;
+      if (doc) muteDocument(doc);
+      if (win) {
+        win.location.replace("about:blank");
+      }
+    } catch {
+      // Ignore cross-origin restrictions.
+    }
+
+    try {
+      iframe.src = "about:blank";
+    } catch {
+      // Ignore detached iframe errors.
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (isStoppedRef.current && iframeSrc) {
+      // Reload cleanly if React <Activity> reactivates a previously stopped route.
+      isStoppedRef.current = false;
+      setLoadedRunKey(null);
+      setErroredRunKey(null);
+      setReloadCount((prev) => prev + 1);
+    }
+
+    window.addEventListener("pagehide", stopIframeMedia);
+    return () => {
+      window.removeEventListener("pagehide", stopIframeMedia);
+      stopIframeMedia();
+    };
+  }, [iframeSrc, stopIframeMedia]);
 
   React.useEffect(() => {
     const doc = document as FullscreenCapableDocument;
@@ -74,6 +136,10 @@ export default function GamePlayer({
 
   const handleRestart = () => {
     if (!isPlayable) return;
+    stopIframeMedia();
+    isStoppedRef.current = false;
+    setLoadedRunKey(null);
+    setErroredRunKey(null);
     setReloadCount((prev) => prev + 1);
   };
 
@@ -130,6 +196,7 @@ export default function GamePlayer({
             href={`/play/${item.slug}`}
             className="gp-tab"
             aria-current={active ? "page" : undefined}
+            onClick={active ? undefined : stopIframeMedia}
           >
             <span
               className="gp-tab-dot"
@@ -147,7 +214,12 @@ export default function GamePlayer({
     <div className="gp-page">
       <header className="gp-header">
         <div className="gp-header-left">
-          <Link href="/#projects" className="gp-back-link" aria-label="Quay lại mục Sản phẩm và học liệu">
+          <Link
+            href="/#projects"
+            className="gp-back-link"
+            aria-label="Quay lại mục Sản phẩm và học liệu"
+            onClick={stopIframeMedia}
+          >
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M13 8H3m4-4L3 8l4 4" />
             </svg>
@@ -231,22 +303,26 @@ export default function GamePlayer({
             {isPlayable && iframeSrc ? (
               <>
                 <iframe
+                  ref={iframeRef}
                   key={`${game.slug}-${game.version}-${reloadCount}`}
                   src={iframeSrc}
                   title={`${game.title} — Trò chơi PowerPoint tương tác`}
                   className="gp-iframe"
                   allow="fullscreen; autoplay"
-                  allowFullScreen
                   loading="eager"
-                  onLoad={() => setLoadedRunKey(runKey)}
-                  onError={() => setErroredRunKey(runKey)}
+                  onLoad={() => {
+                    if (!isStoppedRef.current) setLoadedRunKey(runKey);
+                  }}
+                  onError={() => {
+                    if (!isStoppedRef.current) setErroredRunKey(runKey);
+                  }}
                 />
 
                 {isLoading && !hasError && (
                   <div className="gp-overlay" role="status" aria-live="polite">
                     {game.thumbnailUrl && (
                       <div className="gp-overlay-bg" aria-hidden="true">
-                        <Image src={game.thumbnailUrl} alt="" fill sizes="100vw" priority />
+                        <Image src={game.thumbnailUrl} alt="" fill sizes="100vw" loading="eager" fetchPriority="high" />
                       </div>
                     )}
                     <div className="gp-card">
@@ -272,7 +348,7 @@ export default function GamePlayer({
                         >
                           Thử tải lại
                         </button>
-                        <Link href="/#projects" className="gp-card-link">
+                        <Link href="/#projects" className="gp-card-link" onClick={stopIframeMedia}>
                           Quay lại Portfolio
                         </Link>
                       </div>
@@ -284,7 +360,7 @@ export default function GamePlayer({
               <div className="gp-overlay">
                 {game.thumbnailUrl && (
                   <div className="gp-overlay-bg">
-                    <Image src={game.thumbnailUrl} alt={game.alt} fill sizes="100vw" priority />
+                    <Image src={game.thumbnailUrl} alt={game.alt} fill sizes="100vw" loading="eager" fetchPriority="high" />
                   </div>
                 )}
                 <div className="gp-card">
@@ -299,11 +375,12 @@ export default function GamePlayer({
                       <Link
                         href={`/play/${firstOtherPlayable.slug}`}
                         className="gp-card-link gp-card-link-primary"
+                        onClick={stopIframeMedia}
                       >
                         Chơi thử {firstOtherPlayable.title}
                       </Link>
                     )}
-                    <Link href="/#projects" className="gp-card-link">
+                    <Link href="/#projects" className="gp-card-link" onClick={stopIframeMedia}>
                       ← Quay lại Portfolio
                     </Link>
                   </div>

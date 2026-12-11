@@ -14,7 +14,9 @@
 
   min-height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow-x: clip;
   background: var(--gp-bg);
   color: var(--gp-fg);
   font-family: var(--font-geist-sans), "Segoe UI", sans-serif;
@@ -43,6 +45,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
   padding: 10px clamp(12px, 2.5vw, 24px);
   background: color-mix(in oklab, var(--gp-surface) 92%, transparent);
   border-bottom: 1px solid var(--gp-border);
@@ -59,8 +63,10 @@
 .gp-back-link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  height: 36px;
+  min-width: 44px;
+  height: 44px;
   padding: 0 12px;
   border: 1px solid var(--gp-border);
   border-radius: 9px;
@@ -134,8 +140,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 11px;
+  min-height: 44px;
+  padding: 0 13px;
   border-radius: 999px;
   border: 1px solid var(--gp-border);
   background: transparent;
@@ -183,8 +189,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 12px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 14px;
   border: 1px solid var(--gp-border);
   border-radius: 9px;
   background: var(--gp-surface);
@@ -225,8 +232,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 9px;
   border: 1px solid var(--gp-border);
   background: var(--gp-surface);
@@ -263,6 +270,8 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
   padding: clamp(12px, 2vw, 22px);
   min-height: 0;
 }
@@ -270,6 +279,7 @@
 .gp-mobile-switcher {
   display: none;
   width: 100%;
+  min-width: 0;
   max-width: 1280px;
 }
 
@@ -365,8 +375,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 14px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.25);
   background: rgba(15, 18, 22, 0.78);
@@ -461,8 +471,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 38px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 0 16px;
   border-radius: 9px;
   border: 1px solid rgba(241, 244, 246, 0.24);
   background: rgba(241, 244, 246, 0.08);
@@ -543,7 +553,7 @@
 
   .gp-back-link,
   .gp-btn {
-    padding: 0 10px;
+    padding: 0;
   }
 
   .gp-ratio-pill {

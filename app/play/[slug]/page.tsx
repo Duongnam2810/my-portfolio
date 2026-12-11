@@ -51,7 +51,7 @@ async function GamePlayerLoader({ params }: { params: Promise<{ slug: string }> 
     notFound();
   }
 
-  return <GamePlayer game={game} allGames={allGames} />;
+  return <GamePlayer key={game.slug} game={game} allGames={allGames} />;
 }
 
 function PlayerLoadingShell() {
