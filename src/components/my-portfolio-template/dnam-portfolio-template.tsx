@@ -3,6 +3,7 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 import Image from "next/image"
+import Link from "next/link"
 import ThemeToggle from "@/src/components/theme-toggle"
 import { SocialIcon, TechIcon, type SocialIconKey, type TechIconKey } from "./tech-icons"
 import gsap from "gsap"
@@ -18,10 +19,16 @@ export type MgnDoodle =
   | "plant" | "book" | "headphones" | "globe" | "cat" | "pencil" | "mountain" | "heart"
   | "basketball" | "soccer"
 
-type MgnProjectPreview = {
+export type MgnProjectPreview = {
   title: string
   src: string
   alt: string
+  /** Optional route (e.g. "/play/ai-la-trieu-phu") to open an interactive player in the same tab. */
+  href?: string
+  /** Optional action label override shown at the bottom-right of the card. */
+  actionLabel?: string
+  /** Optional status pill shown on the top-right corner of the thumbnail frame. */
+  badge?: string
 }
 
 export type MgnProjectAppLesson = {
@@ -614,162 +621,42 @@ function qrMatrix(text: string): boolean[][] | null {
 /* ---------------------------------------------------------------- content */
 
 // #region content
-const U = "https://images.unsplash.com/photo-"
-
 const DEFAULT_FONT =
   "https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&family=Poppins:wght@300;400;500;600&display=swap"
 
-const DEFAULT_PROJECTS: MgnProject[] = [
-  {
-    name: "Pirouette",
-    tagline: "Learn the choreography, one count at a time.",
-    kind: "UX/UI · Mobile app",
-    year: "2025",
-    summary:
-      "My first solo project: a dance-learning app designed from scratch. Instead of another video library, I mapped [how dancers actually rehearse] — count by count, mirrored, slowed down — and built the flow around *practising between classes*.",
-    challenge: "Pick, learn and practise a choreography without a teacher in the room.",
-    note: "tested with my old dance crew!",
-    images: [U + "1547153760-18fc86324498", U + "1508700929628-666bc8bd84ea", U + "1518834107812-67b0b7c58434"],
-    screens: ["feed", "cover", "detail"],
-    accent: "#e2455f",
-    tag: "self taught",
-  },
-  {
-    name: "Verde",
-    tagline: "Tiny habits, kindly kept.",
-    kind: "UX research · Design sprint",
-    year: "2025",
-    summary:
-      "A self-care app from our bootcamp's final ten-day sprint. Interviews showed people [feel guilty when they miss a day], so Verde never counts what you skipped — it celebrates *small streaks* and suggests a softer plan.",
-    challenge: "Keep people coming back without a single guilt-trip notification.",
-    note: "my favourite insight came from interview #9",
-    stats: [
-      { value: 431, label: "people surveyed" },
-      { value: 49.5, decimals: 1, suffix: "%", label: "drop a habit app in week one" },
-      { value: 14, label: "in-depth interviews" },
-    ],
-    images: [U + "1544367567-0f2fcb009e0b", U + "1505576399279-565b52d4ac71", U + "1506126613408-eca07ce68773"],
-    screens: ["stats", "cover", "feed"],
-    accent: "#3f8f6b",
-    tag: "team sprint",
-  },
-  {
-    name: "Bookworm",
-    tagline: "Your shelf, finally in order.",
-    kind: "Redesign · Information architecture",
-    year: "2024",
-    summary:
-      "A redesign of the reading tracker I open every day. Readers loved the community but [got lost in the navigation]. I rebuilt the information architecture around *the shelf, not the feed*, and gave reviews room to breathe.",
-    challenge: "Make the most important features findable in two taps or fewer.",
-    note: "card sorting with 12 readers",
-    images: [U + "1544947950-fa07a98d237f", U + "1495446815901-a7297e633e8d", U + "1532012197267-da84d127e765"],
-    screens: ["detail", "feed", "cover"],
-    accent: "#b4612a",
-    tag: "redesign",
-  },
-  {
-    name: "Second Hem",
-    tagline: "Pre-loved pieces, made to last.",
-    kind: "E-commerce · Mobile app",
-    year: "2024",
-    summary:
-      "An e-commerce app that helps people shop *second-hand and sustainable* fashion. Shoppers wanted to buy consciously but didn't trust a stranger's wardrobe — clear [condition grades and repair notes] made the difference.",
-    challenge: "Build trust in second-hand clothes before anyone sees them in person.",
-    stats: [
-      { value: 6, label: "rounds of usability tests" },
-      { value: 32, suffix: "%", label: "faster checkout" },
-    ],
-    images: [U + "1490481651871-ab68de25d43d", U + "1515886657613-9f3515b0c78f", U + "1445205170230-053b83016050"],
-    screens: ["cover", "detail", "feed"],
-    accent: "#6d7138",
-    tag: "e-commerce",
-  },
-  {
-    name: "Muse",
-    tagline: "Every reference, one calm place.",
-    kind: "Passion project · iOS",
-    year: "2023",
-    summary:
-      "Designers save inspiration everywhere and find it nowhere. Muse makes it easy to *save, sort and share* references, then [rediscover them by colour and mood] — so nobody loses the picture they saw last Tuesday.",
-    challenge: "Turn a chaotic camera roll into a moodboard you'd actually show a client.",
-    note: "built the prototype in a weekend",
-    images: [U + "1541961017774-22349e4a1262", U + "1579783902614-a3fb3927b6a5", U + "1513364776144-60967b0f800f"],
-    screens: ["feed", "detail", "stats"],
-    accent: "#6f5cf0",
-    tag: "passion project",
-  },
-]
+const DEFAULT_PROJECTS: MgnProject[] = []
 
 const DEFAULTS = {
-  name: "Aurelia Sorel",
-  role: "UX/UI Designer",
-  year: "2026",
-  location: "Paris",
+  name: "",
+  role: "",
+  year: "",
+  location: "",
   title: "Portfolio",
-  docLabel: "Curriculum Vitae",
-  portrait: U + "1580489944761-15a19d654956",
-  traits: ["creative", "detail-oriented", "sociable", "empathic", "fast learner", "motivated"],
-  greeting: "Hello.",
-  bio:
-    "I'm a junior UX/UI designer based in Paris. I get to combine my love for technology with my passion for art and design. I enjoy using my *creativity and problem-solving skills* to build digital experiences that don't just look good but work seamlessly for the people using them. When I'm not designing, you'll find me in the city's museums and galleries looking for inspiration. I believe [continuous learning is the key], and I'm always on the lookout for a fresh challenge.",
-  educationIntro:
-    "Final year of my bachelor's. My classes are done, so I can work full-time between my last two exams.",
-  education: [
-    { title: "UX/UI Design Bootcamp", place: "Ironhack, Paris", period: "2025" },
-    { title: "Google UX Design Certificate", place: "Coursera", period: "2024" },
-    { title: "Erasmus — Études visuelles", place: "Université Paris 8", period: "2023", circled: true },
-    { title: "B.A. Multimedia Sciences & Technologies", place: "University of Udine", period: "2021 — 26", circled: true },
-  ] as MgnEducation[],
-  cvUrl: "https://example.com/aurelia-sorel-cv.pdf",
-  cvNote: "my curriculum vitae",
-  languages: [
-    { name: "Italian", level: "native", value: 1 },
-    { name: "French", level: "B2", value: 0.72 },
-    { name: "English", level: "C1", value: 0.86 },
-  ] as MgnLanguage[],
-  tools: [
-    { name: "Photoshop", mark: "Ps", bg: "#001e36", fg: "#31a8ff", note: "photo retouching since I was 14" },
-    { name: "Illustrator", mark: "Ai", bg: "#330000", fg: "#ff9a00", note: "icons, posters, the occasional logo" },
-    { name: "Figma", mark: "figma", bg: "#1e1e1e", fg: "#ffffff", note: "where I live, nine to five" },
-    { name: "HTML", mark: "</>", bg: "#e44d26", fg: "#ffffff", note: "enough to talk to developers" },
-    { name: "CSS", mark: "{ }", bg: "#264de4", fg: "#ffffff", note: "grid, flex & a lot of patience" },
-  ] as MgnTool[],
-  toolNote: "I'm always studying my tools",
-  skillsIntro:
-    "Understanding and applying visual and interaction design principles, with accessibility and inclusive design as a starting point, not a checklist.",
-  skills: [
-    "UX Research", "Information Architecture", "Competitor Analysis", "Design Systems", "Personas", "Moodboards",
-    "Empathy Maps", "Wireframes", "User Journeys", "High-fidelity Prototypes", "User Flows", "Mock-ups",
-  ],
-  books: [
-    { title: "The Design of Everyday Things", color: "#c9473b" },
-    { title: "Don't Make Me Think", color: "#2f3b52" },
-    { title: "Refactoring UI", color: "#d9a441" },
-    { title: "Grid Systems", color: "#f2efe8" },
-    { title: "Steal Like an Artist", color: "#1f1f21" },
-  ],
-  booksNote: "my books about design",
-  projectsNote: "Hard skills? You'll find them all in here",
-  facts: [
-    { doodle: "guitar", text: "I play guitar — badly, but with feeling" },
-    { doodle: "dumbbell", text: "7am lifting is my best debugging time" },
-    { doodle: "plane", text: "Lived in three countries before 25" },
-    { doodle: "coffee", text: "Oat flat white, no sugar, every day" },
-    { doodle: "cat", text: "My cat Pixel reviews all my wireframes" },
-    { doodle: "music", text: "47 concerts and counting" },
-  ] as MgnFact[],
-  factsNote: "the things that never fit on a CV",
+  docLabel: "",
+  portrait: "",
+  traits: [] as string[],
+  greeting: "",
+  bio: "",
+  educationIntro: "",
+  education: [] as MgnEducation[],
+  cvUrl: null as string | null,
+  cvNote: "",
+  languages: [] as MgnLanguage[],
+  tools: [] as MgnTool[],
+  toolNote: "",
+  skillsIntro: "",
+  skills: [] as string[],
+  books: [] as { title: string; color: string }[],
+  booksNote: "",
+  projectsNote: "",
+  facts: [] as MgnFact[],
+  factsNote: "",
   testimonials: [] as MgnTestimonial[],
-  testimonialsNote: "words from people I worked with",
-  thanks: "Thank you",
-  email: "aurelia.sorel@example.com",
-  links: [
-    { label: "Behance", href: "https://www.behance.net" },
-    { label: "Dribbble", href: "https://dribbble.com" },
-    { label: "LinkedIn", href: "https://www.linkedin.com" },
-  ] as MgnLink[],
-  letter:
-    "While I may be a junior with limited experience, I've got a passion for design and a drive to learn and grow.\n\nI'm not afraid of new challenges, and I'm confident that my creativity and curiosity would make me a valuable addition to your team.\n\nI know it may be a leap to take a chance on me, but with the right guidance I believe I can become the best designer you've ever hired.",
+  testimonialsNote: "",
+  thanks: "",
+  email: "",
+  links: [] as MgnLink[],
+  letter: "",
   sections: ["cover", "hello", "education", "skills", "projects", "cases", "testimonials", "facts", "thanks"] as MgnSection[],
 }
 
@@ -1124,9 +1011,12 @@ const CSS = `
 /* uniform preview card grid */
 .mgn-project-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;list-style:none;margin:0;padding:0}
 .mgn-project-previews>li{display:flex;min-width:0}
-.mgn-preview-card{display:flex;flex-direction:column;width:100%;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:color-mix(in oklab,var(--fg) 4%,transparent);text-align:left;transition:transform 180ms cubic-bezier(.2,.8,.2,1),border-color 180ms cubic-bezier(.2,.8,.2,1),background-color 180ms cubic-bezier(.2,.8,.2,1),box-shadow 180ms cubic-bezier(.2,.8,.2,1)}
+.mgn-preview-card{display:flex;flex-direction:column;width:100%;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:color-mix(in oklab,var(--fg) 4%,transparent);text-align:left;text-decoration:none;color:inherit;transition:transform 180ms cubic-bezier(.2,.8,.2,1),border-color 180ms cubic-bezier(.2,.8,.2,1),background-color 180ms cubic-bezier(.2,.8,.2,1),box-shadow 180ms cubic-bezier(.2,.8,.2,1)}
 .mgn-preview-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--theme-page,#18191d)}
 .mgn-preview-frame img{object-fit:cover;transition:transform 600ms cubic-bezier(.2,.8,.2,1)}
+.mgn-preview-badge{position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:500;line-height:1.2;letter-spacing:.01em;background:rgba(16,19,22,.78);color:#f1f4f6;border:1px solid rgba(241,244,246,.2);backdrop-filter:blur(6px)}
+.mgn-preview-badge-dot{width:6px;height:6px;border-radius:999px;background:#4fa876;flex:none}
+.mgn-preview-badge[data-status="pending"] .mgn-preview-badge-dot{background:#e2b768}
 .mgn-preview-body{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:14px 16px;border-top:1px solid var(--rule)}
 .mgn-preview-title{font-size:1rem;font-weight:500;line-height:1.35;color:var(--theme-heading,var(--fg));text-decoration:underline;text-decoration-color:transparent;text-underline-offset:4px;transition:text-decoration-color 150ms cubic-bezier(.2,.8,.2,1)}
 .mgn-preview-action{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:.8125rem;font-weight:500;color:color-mix(in oklab,var(--fg) 72%,transparent)}
@@ -1914,6 +1804,7 @@ type SheetInfo = { id: string; label: string; tone: "paper" | "night"; morph: bo
 function Sheet({ info, className, flip, children }: { info: SheetInfo; className?: string; flip?: boolean; children: React.ReactNode }) {
   return (
     <section
+      id={info.id}
       className={"mgn-sheet" + (className ? " " + className : "")}
       data-tone={info.tone}
       data-sheet={info.id}
@@ -2731,37 +2622,67 @@ function ProjectList({ info, projects, note, labels }: { info: SheetInfo; projec
                     {project.appPreview && <AppPreviewFrame preview={project.appPreview} labels={labels} />}
                     {project.previews && project.previews.length > 0 && (
                       <ul className="mgn-project-previews">
-                        {project.previews.map((item, idx) => (
-                          <li key={item.title}>
-                            <button
-                              type="button"
-                              className="mgn-preview-card"
-                              aria-label={`${labels.viewPreview} ${item.title}`}
-                              onClick={(event) => {
-                                triggerRef.current = event.currentTarget
-                                setLightbox({ items: project.previews!, index: idx })
-                              }}
-                            >
+                        {project.previews.map((item, idx) => {
+                          const actionText = item.actionLabel || labels.previewAction
+                          const cardContent = (
+                            <>
                               <span className="mgn-preview-frame">
-                                <Image
-                                  src={item.src}
-                                  alt={item.alt}
-                                  fill
-                                  sizes="(max-width: 640px) 92vw, (max-width: 960px) 46vw, 480px"
-                                />
+                                {item.src && (
+                                  <Image
+                                    src={item.src}
+                                    alt={item.alt}
+                                    fill
+                                    sizes="(max-width: 640px) 92vw, (max-width: 960px) 46vw, 480px"
+                                  />
+                                )}
+                                {item.badge && (
+                                  <span
+                                    className="mgn-preview-badge"
+                                    data-status={item.actionLabel === "Chơi ngay" ? "ready" : "pending"}
+                                  >
+                                    <span className="mgn-preview-badge-dot" aria-hidden="true" />
+                                    {item.badge}
+                                  </span>
+                                )}
                               </span>
                               <span className="mgn-preview-body">
                                 <span className="mgn-preview-title">{item.title}</span>
                                 <span className="mgn-preview-action" aria-hidden="true">
-                                  <span>{labels.previewAction}</span>
+                                  <span>{actionText}</span>
                                   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 8h10M9 4l4 4-4 4" />
                                   </svg>
                                 </span>
                               </span>
-                            </button>
-                          </li>
-                        ))}
+                            </>
+                          )
+
+                          return (
+                            <li key={item.href || item.title}>
+                              {item.href ? (
+                                <Link
+                                  href={item.href}
+                                  className="mgn-preview-card"
+                                  aria-label={`${actionText} ${item.title}`}
+                                >
+                                  {cardContent}
+                                </Link>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="mgn-preview-card"
+                                  aria-label={`${labels.viewPreview} ${item.title}`}
+                                  onClick={(event) => {
+                                    triggerRef.current = event.currentTarget
+                                    setLightbox({ items: project.previews!, index: idx })
+                                  }}
+                                >
+                                  {cardContent}
+                                </button>
+                              )}
+                            </li>
+                          )
+                        })}
                       </ul>
                     )}
                   </div>

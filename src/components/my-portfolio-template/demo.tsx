@@ -1,8 +1,15 @@
 "use client"
 
 import MarginaliaPortfolioTemplate from "./dnam-portfolio-template"
+import type { PowerPointGame } from "@/src/lib/games-shared"
 
-export default function Demo() {
+export default function Demo({
+  powerPointGames = [],
+}: {
+  powerPointGames?: PowerPointGame[]
+}) {
+  const gameCount = powerPointGames.length
+  const hasPlayableGames = powerPointGames.some((game) => game.isPlayable)
   return (
     <MarginaliaPortfolioTemplate
       locale="vi"
@@ -176,33 +183,21 @@ export default function Demo() {
           kind: "Học liệu Tin học",
           summary: "Tôi thiết kế bộ trò chơi tương tác trên PowerPoint để học sinh vừa học vừa chơi, dễ chiếu trực tiếp trên lớp và thay đổi câu hỏi theo từng bài.",
           highlights: [
-            "4 mẫu trò chơi định dạng 16:9",
-            "Trình chiếu trực tiếp trên PowerPoint",
-            "Dễ thay câu hỏi theo nội dung tiết học",
+            gameCount > 0 ? `${gameCount} mẫu trò chơi định dạng 16:9` : "Bộ trò chơi tương tác định dạng 16:9",
+            hasPlayableGames
+              ? "Chơi và tương tác trực tiếp ngay trên trình duyệt"
+              : "Sẵn sàng chơi trực tiếp trên trình duyệt (tỷ lệ 16:9, toàn màn hình)",
+            "Dễ thay câu hỏi theo nội dung từng tiết học",
           ],
           images: [],
-          previews: [
-            {
-              title: "Ai là triệu phú",
-              src: "/portfolio/powerpoint/ai-la-trieu-phu.webp",
-              alt: "Trang mở đầu với logo tròn màu tím và các dấu hỏi màu vàng.",
-            },
-            {
-              title: "Hát cùng thần tượng",
-              src: "/portfolio/powerpoint/hat-cung-than-tuong.webp",
-              alt: "Trang mở đầu với hai nhân vật cầm micro trên sân khấu.",
-            },
-            {
-              title: "Lật hình ghi nhớ",
-              src: "/portfolio/powerpoint/lat-hinh-ghi-nho.webp",
-              alt: "Trang mở đầu với ba thẻ hình minh họa nhiều màu.",
-            },
-            {
-              title: "Hang man",
-              src: "/portfolio/powerpoint/hang-man.webp",
-              alt: "Trang mở đầu trò đoán chữ trên nền giấy kẻ ô.",
-            },
-          ],
+          previews: powerPointGames.map((game) => ({
+            title: game.title,
+            src: game.thumbnailUrl,
+            alt: game.alt,
+            href: `/play/${game.slug}`,
+            actionLabel: game.isPlayable ? "Chơi ngay" : "Xem trước",
+            badge: game.isPlayable ? "Chơi trực tiếp" : "Đang cập nhật",
+          })),
         },
       ]}
       testimonialsNote="Từ khách hàng và đồng nghiệp từng đồng hành"
