@@ -4,8 +4,13 @@ import { Suspense } from "react";
 import GamePlayer from "@/src/components/game-player";
 import { getPowerPointGameBySlug, getPowerPointGames } from "@/src/lib/games";
 
+const PLACEHOLDER_SLUG = "__placeholder__";
+
 export async function generateStaticParams() {
   const games = await getPowerPointGames();
+  if (games.length === 0) {
+    return [{ slug: PLACEHOLDER_SLUG }];
+  }
   return games.map((game) => ({ slug: game.slug }));
 }
 
@@ -33,6 +38,10 @@ export async function generateMetadata({
 
 async function GamePlayerLoader({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  if (slug === PLACEHOLDER_SLUG) {
+    notFound();
+  }
+
   const [game, allGames] = await Promise.all([
     getPowerPointGameBySlug(slug),
     getPowerPointGames(),
