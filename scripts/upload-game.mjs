@@ -552,10 +552,10 @@ async function pruneOldCovers(supabase, bucket, slug, currentCoverName, keepCoun
 }
 
 async function triggerRevalidation(slug) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim()?.replace(/\/+$/, "");
+  const siteUrl = (process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL)?.trim()?.replace(/\/+$/, "");
   const secret = process.env.REVALIDATE_SECRET?.trim();
   if (!siteUrl || !secret) {
-    console.log("Skipping cache revalidation (set NEXT_PUBLIC_SITE_URL and REVALIDATE_SECRET to enable).");
+    console.log("Skipping cache revalidation (set SITE_URL and REVALIDATE_SECRET to enable).");
     return;
   }
 
@@ -581,13 +581,13 @@ async function triggerRevalidation(slug) {
 }
 
 function createAdminSupabase() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const supabaseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const bucket = process.env.SUPABASE_GAMES_BUCKET?.trim() || "powerpoint-games";
 
   if (!supabaseUrl || !serviceRoleKey) {
     throw new Error(
-      "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in environment / .env.local."
+      "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in environment / .env.local."
     );
   }
 

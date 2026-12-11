@@ -12,7 +12,7 @@ export function getGamesBucket(): string {
 }
 
 export function getSupabaseUrl(): string | null {
-  const raw = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const raw = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)?.trim();
   if (!raw) return null;
   return raw.replace(/\/+$/, "");
 }
@@ -20,6 +20,9 @@ export function getSupabaseUrl(): string | null {
 export function getSupabasePublicConfig(): SupabasePublicConfig | null {
   const url = getSupabaseUrl();
   const anonKey =
+    process.env.SUPABASE_ANON_KEY?.trim() ||
+    process.env.SUPABASE_PUBLISHABLE_KEY?.trim() ||
+    // Legacy names (kept for backward compatibility; prefer the unprefixed server-only names above)
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
     "";

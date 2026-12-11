@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
-const rawSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, "");
+const rawSupabaseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)
+  ?.trim()
+  .replace(/\/+$/, "");
 const supabaseUrl = rawSupabaseUrl && /^https?:\/\//i.test(rawSupabaseUrl) ? rawSupabaseUrl : "";
 const gamesBucket = process.env.SUPABASE_GAMES_BUCKET?.trim() || "powerpoint-games";
 
