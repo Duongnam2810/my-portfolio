@@ -11,6 +11,10 @@ import gsap from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { ScrollToPlugin } from "gsap/ScrollToPlugin"
 import { MorphSVGPlugin } from "gsap/MorphSVGPlugin"
+import Swiper from "swiper"
+import { EffectCoverflow } from "swiper/modules"
+import "swiper/css"
+import "swiper/css/effect-coverflow"
 
 /* ------------------------------------------------------------------ types */
 
@@ -697,6 +701,8 @@ const LABELS = {
     visitProject: "see the full case study",
     viewPreview: "View preview for",
     previewAction: "Expand",
+    previewsHint: "drag or swipe to browse",
+    goToPreview: (n: number, title: string) => `View item ${n}: ${title}`,
     openOriginal: "Open full image",
     prevPreview: "Previous slide",
     nextPreview: "Next slide",
@@ -746,6 +752,8 @@ const LABELS = {
     visitProject: "Xem chi tiết",
     viewPreview: "Xem ảnh",
     previewAction: "Xem lớn",
+    previewsHint: "kéo hoặc vuốt để chọn game",
+    goToPreview: (n: number, title: string) => `Xem trò chơi số ${n}: ${title}`,
     openOriginal: "Mở ảnh gốc",
     prevPreview: "Ảnh trước",
     nextPreview: "Ảnh tiếp theo",
@@ -796,8 +804,8 @@ const CSS = `
 .mgn-h2{font-size:clamp(2.625rem,7.2cqi,7rem);line-height:1.04;margin:0;color:var(--fg);text-wrap:balance}
 
 .mgn-sheet{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:var(--mgn-h);padding:clamp(76px,8cqi,130px) clamp(18px,5.2cqi,92px) clamp(56px,6cqi,100px);color:var(--fg)}
-.mgn-sheet[data-tone=paper]{--fg:var(--mgn-ink);--muted:var(--theme-muted,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)));--rule:color-mix(in oklab,var(--fg) 16%,var(--mgn-paper));background:var(--mgn-paper)}
-.mgn-sheet[data-tone=night]{--fg:var(--theme-body,#ecebe7);--mgn-pen:var(--mgn-pen-night);--mgn-pen-ink:var(--mgn-pen-night);--muted:var(--theme-muted,color-mix(in oklab,#ecebe7 62%,var(--mgn-night)));--rule:color-mix(in oklab,var(--fg) 16%,var(--theme-page,var(--mgn-night)));isolation:isolate}
+.mgn-sheet[data-tone=paper]{--fg:var(--mgn-ink);--muted:var(--theme-muted,color-mix(in oklab,var(--mgn-ink) 68%,var(--mgn-paper)));--rule:color-mix(in oklab,var(--fg) 16%,var(--mgn-paper));--mgn-surface-base:var(--mgn-paper);background:var(--mgn-paper)}
+.mgn-sheet[data-tone=night]{--fg:var(--theme-body,#ecebe7);--mgn-pen:var(--mgn-pen-night);--mgn-pen-ink:var(--mgn-pen-night);--muted:var(--theme-muted,color-mix(in oklab,#ecebe7 62%,var(--mgn-night)));--rule:color-mix(in oklab,var(--fg) 16%,var(--theme-page,var(--mgn-night)));--mgn-surface-base:var(--theme-page,var(--mgn-night));isolation:isolate}
 :root[data-theme=dark] .mgn-sheet{--mgn-pen:var(--mgn-pen-night);--mgn-pen-ink:var(--mgn-pen-night)}
 :root[data-theme=dark] .mgn-sheet :is(.mgn-display,.mgn-edu-t,.mgn-langs h3,.mgn-tech-group-title,.mgn-tech-name,.mgn-testi-quote,.mgn-testi-name,.mgn-testi-company-name,.mgn-foot-wordmark){color:var(--theme-heading)}
 .mgn-sheet>*{width:100%}
@@ -1038,22 +1046,48 @@ const CSS = `
 .mgn-app-badge{flex:none;font-size:.8125rem;font-weight:600}
 .mgn-app-feedback{margin:14px 0 0;min-height:2.4em;font-size:.875rem;line-height:1.5;color:color-mix(in oklab,var(--fg) 78%,transparent)}
 
-/* uniform preview card grid */
-.mgn-project-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;list-style:none;margin:0;padding:0}
-.mgn-project-previews>li{display:flex;min-width:0}
-.mgn-preview-card{display:flex;flex-direction:column;width:100%;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:color-mix(in oklab,var(--fg) 4%,transparent);text-align:left;text-decoration:none;color:inherit;transition:transform 180ms cubic-bezier(.2,.8,.2,1),border-color 180ms cubic-bezier(.2,.8,.2,1),background-color 180ms cubic-bezier(.2,.8,.2,1),box-shadow 180ms cubic-bezier(.2,.8,.2,1)}
+/* 3D coverflow game previews carousel */
+.mgn-coverflow{width:100%;min-width:0;user-select:none}
+.mgn-coverflow-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 6px}
+.mgn-coverflow-hint{display:inline-flex;align-items:center;gap:8px;font-family:var(--mgn-hand);font-size:clamp(1.0625rem,1.35cqi,1.3125rem);line-height:1.15;color:var(--mgn-pen-ink);transform:rotate(-1.5deg)}
+.mgn-coverflow-hint svg{width:22px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.88}
+.mgn-coverflow-swiper{width:100%;padding:22px 0 38px;isolation:isolate;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 5.5%,#000 94.5%,transparent 100%);mask-image:linear-gradient(to right,transparent 0%,#000 5.5%,#000 94.5%,transparent 100%)}
+.mgn-coverflow-swiper[data-single="true"]{-webkit-mask-image:none;mask-image:none;padding:10px 0 18px}
+.mgn-coverflow-swiper .swiper-wrapper{box-sizing:content-box;align-items:stretch}
+.mgn-coverflow-swiper:not(.swiper-initialized) .swiper-wrapper{justify-content:center;gap:16px}
+.mgn-coverflow-slide{width:clamp(250px,60%,400px);height:auto;border-radius:14px;box-shadow:0 14px 28px -18px rgba(0,0,0,.5);transition:box-shadow 300ms ease}
+.mgn-coverflow-slide.swiper-slide-active{box-shadow:0 28px 54px -20px rgba(0,0,0,.72),0 10px 24px -12px rgba(0,0,0,.5)}
+.mgn-coverflow-slide .swiper-slide-shadow-left,.mgn-coverflow-slide .swiper-slide-shadow-right{border-radius:14px}
+.mgn-coverflow-slide .swiper-slide-shadow-left{background-image:linear-gradient(to left,rgba(0,0,0,.58),rgba(0,0,0,.06))}
+.mgn-coverflow-slide .swiper-slide-shadow-right{background-image:linear-gradient(to right,rgba(0,0,0,.58),rgba(0,0,0,.06))}
+.mgn-preview-card{display:flex;flex-direction:column;width:100%;height:100%;border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:color-mix(in oklab,var(--fg) 5%,var(--mgn-surface-base,var(--theme-page,var(--mgn-night))));text-align:left;text-decoration:none;color:inherit;-webkit-user-drag:none;transition:border-color 220ms cubic-bezier(.2,.8,.2,1),background-color 220ms cubic-bezier(.2,.8,.2,1)}
+.mgn-coverflow-slide.swiper-slide-active .mgn-preview-card{border-color:color-mix(in oklab,var(--mgn-pen) 54%,var(--rule));background:color-mix(in oklab,var(--fg) 8%,var(--mgn-surface-base,var(--theme-page,var(--mgn-night))))}
+.mgn-coverflow-slide .mgn-preview-card:focus-visible{outline:2px dashed var(--mgn-pen);outline-offset:-4px;border-radius:14px}
 .mgn-preview-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--theme-page,#18191d)}
 .mgn-preview-frame::before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(110deg,color-mix(in oklab,var(--fg) 6%,transparent) 25%,color-mix(in oklab,var(--fg) 14%,transparent) 50%,color-mix(in oklab,var(--fg) 6%,transparent) 75%);background-size:200% 100%;animation:mgn-shimmer 1.6s ease-in-out infinite;transition:opacity 240ms ease}
 .mgn-preview-frame[data-loaded=true]::before{animation:none;opacity:0}
 @keyframes mgn-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-.mgn-preview-frame img{z-index:1;object-fit:cover;transition:transform 600ms cubic-bezier(.2,.8,.2,1)}
+.mgn-preview-frame img{z-index:1;object-fit:cover;pointer-events:none;-webkit-user-drag:none;transition:transform 600ms cubic-bezier(.2,.8,.2,1)}
 .mgn-preview-badge{position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.8125rem;font-weight:500;line-height:1.2;letter-spacing:.01em;background:rgba(16,19,22,.78);color:#f1f4f6;border:1px solid rgba(241,244,246,.2);backdrop-filter:blur(6px)}
 .mgn-preview-badge-dot{width:6px;height:6px;border-radius:999px;background:var(--mgn-success-soft);flex:none}
 .mgn-preview-badge[data-status="pending"] .mgn-preview-badge-dot{background:var(--mgn-warning)}
-.mgn-preview-body{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:14px 16px;border-top:1px solid var(--rule)}
-.mgn-preview-title{font-size:1rem;font-weight:500;line-height:1.35;color:var(--theme-heading,var(--fg));text-decoration:underline;text-decoration-color:transparent;text-underline-offset:4px;transition:text-decoration-color 150ms cubic-bezier(.2,.8,.2,1)}
-.mgn-preview-action{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:.8125rem;font-weight:500;color:color-mix(in oklab,var(--fg) 72%,transparent)}
+.mgn-preview-body{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1;min-height:58px;padding:14px 16px;border-top:1px solid var(--rule)}
+.mgn-preview-title{min-width:0;font-size:1rem;font-weight:500;line-height:1.35;color:var(--theme-heading,var(--fg));text-decoration:underline;text-decoration-color:transparent;text-underline-offset:4px;transition:text-decoration-color 150ms cubic-bezier(.2,.8,.2,1)}
+.mgn-preview-action{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:.8125rem;font-weight:500;color:color-mix(in oklab,var(--fg) 72%,transparent);transition:color 180ms ease}
+.mgn-coverflow-slide.swiper-slide-active .mgn-preview-action{color:var(--mgn-pen-ink)}
 .mgn-preview-action svg{width:14px;height:14px;transition:transform 150ms cubic-bezier(.2,.8,.2,1)}
+.mgn-coverflow-nav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:2px}
+.mgn-coverflow-dots{display:flex;align-items:center;gap:0;flex-wrap:wrap}
+.mgn-coverflow-dot{display:grid;place-items:center;min-width:28px;min-height:44px;padding:0 3px;touch-action:manipulation}
+.mgn-coverflow-dot span{display:block;width:8px;height:8px;border-radius:999px;background:color-mix(in oklab,var(--fg) 26%,transparent);transition:width .32s cubic-bezier(.2,.8,.2,1),background-color .25s}
+.mgn-coverflow-dot:hover span,.mgn-coverflow-dot:focus-visible span{background:color-mix(in oklab,var(--mgn-pen) 74%,transparent)}
+.mgn-coverflow-dot[aria-current="true"] span{width:24px;background:var(--mgn-pen)}
+.mgn-coverflow-controls{display:flex;align-items:center;gap:10px;margin-left:auto}
+.mgn-coverflow-count{font-variant-numeric:tabular-nums;font-size:.9375rem;color:var(--muted);margin-right:4px}
+.mgn-coverflow-btn{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--rule);border-radius:50%;background:color-mix(in oklab,var(--fg) 4%,transparent);color:var(--fg);touch-action:manipulation;transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,background-color .2s,color .2s}
+.mgn-coverflow-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mgn-coverflow-btn:hover,.mgn-coverflow-btn:focus-visible{transform:translateY(-2px);border-color:var(--mgn-pen);background:color-mix(in oklab,var(--mgn-pen) 14%,transparent);color:var(--mgn-pen-ink)}
+.mgn-coverflow-btn:active{transform:translateY(1px) scale(.96)}
 
 /* stacked Polaroid-style photo moments deck */
 .mgn-moments{--mgn-card-bg:#f3f1eb;--mgn-card-bg-2:#e7e4dc;--mgn-card-bg-3:#dbd7cd;--mgn-card-border:rgba(36,36,38,.14);--mgn-card-ink:#242426;--mgn-card-pen:#4f55cc;--mgn-card-tag-bg:rgba(79,85,204,.09);--mgn-card-tag-border:rgba(79,85,204,.24);--mgn-card-well:#d6d3ca;--mgn-card-shadow:0 24px 48px -20px rgba(0,0,0,.58),0 8px 18px -8px rgba(0,0,0,.38);--mgn-card-shadow-back:0 16px 32px -18px rgba(0,0,0,.48);width:min(100%,560px);margin:0 auto;user-select:none}
@@ -1098,12 +1132,12 @@ const CSS = `
 .mgn-moments-btn:active{transform:translateY(1px) scale(.96)}
 
 @media (hover:hover) and (pointer:fine){
-  .mgn-preview-card:hover{transform:translateY(-2px);border-color:color-mix(in oklab,var(--fg) 32%,transparent);background:color-mix(in oklab,var(--fg) 7%,transparent);box-shadow:0 18px 24px -18px rgba(0,0,0,.45)}
-  .mgn-preview-card:hover .mgn-preview-frame img{transform:scale(1.03)}
-  .mgn-preview-card:hover .mgn-preview-title{text-decoration-color:currentColor}
-  .mgn-preview-card:hover .mgn-preview-action{color:var(--theme-heading,var(--fg))}
-  .mgn-preview-card:hover .mgn-preview-action svg{transform:translateX(3px)}
-  .mgn-preview-card:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
+  .mgn-coverflow-slide.swiper-slide-active .mgn-preview-card:hover{border-color:color-mix(in oklab,var(--mgn-pen) 82%,var(--rule));background:color-mix(in oklab,var(--fg) 10%,var(--mgn-surface-base,var(--theme-page,var(--mgn-night))))}
+  .mgn-coverflow-slide.swiper-slide-active .mgn-preview-card:hover .mgn-preview-frame img{transform:scale(1.03)}
+  .mgn-coverflow-slide.swiper-slide-active .mgn-preview-card:hover .mgn-preview-title{text-decoration-color:currentColor}
+  .mgn-coverflow-slide.swiper-slide-active .mgn-preview-card:hover .mgn-preview-action{color:var(--theme-heading,var(--fg))}
+  .mgn-coverflow-slide.swiper-slide-active .mgn-preview-card:hover .mgn-preview-action svg{transform:translateX(3px)}
+  .mgn-coverflow-slide:not(.swiper-slide-active) .mgn-preview-card:hover{border-color:color-mix(in oklab,var(--fg) 30%,transparent)}
   .mgn-project-action:hover{transform:translateY(-1px);border-color:color-mix(in oklab,var(--fg) 48%,transparent);background:color-mix(in oklab,var(--fg) 8%,transparent)}
   .mgn-project-action:hover svg{transform:translateX(3px)}
   .mgn-project-action:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
@@ -1119,7 +1153,10 @@ const CSS = `
 @container (max-width:640px){
   .mgn-app-body{grid-template-columns:minmax(0,1fr)}
   .mgn-app-pane+.mgn-app-pane{border-left:0;border-top:1px solid var(--rule)}
-  .mgn-project-previews{grid-template-columns:minmax(0,1fr);gap:16px}
+  .mgn-coverflow-swiper{padding:14px 0 28px;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 3%,#000 97%,transparent 100%);mask-image:linear-gradient(to right,transparent 0%,#000 3%,#000 97%,transparent 100%)}
+  .mgn-coverflow-slide{width:min(74%,320px)}
+  .mgn-preview-body{padding:12px 14px;min-height:52px}
+  .mgn-preview-title{font-size:.9375rem}
   .mgn-deck-stage{padding:4px 12px 26px}
   .mgn-moments-top,.mgn-moments-nav{padding-inline:4px}
   .mgn-moment-foot{flex-direction:column;align-items:flex-start;gap:8px;min-height:76px;padding:11px 2px 13px}
@@ -1387,9 +1424,9 @@ const CSS = `
   .mgn-hint svg,.mgn-fact:hover svg,.mgn-note-swap,.mgn-testi-slide[data-dir],.mgn-sys-dot::after,.mgn-preview-frame::before,.mgn-moment-photo::before,.mgn-deck-card[data-anim]{animation:none}
   .mgn-index,.mgn-index[data-open=true]{transition:none}
   .mgn-tl-card,.mgn-tl-chev,.mgn-tl-more,.mgn-tl-more-body{transition:none}
-  .mgn-portrait-img img,.mgn-testi-avatar-img img,.mgn-testi-dot span,.mgn-testi-btn,.mgn-foot-logo,.mgn-foot-link,.mgn-tool,.mgn-tech-card,.mgn-links a,.mgn-card>button,.mgn-qr,.mgn-preview-card,.mgn-preview-frame img,.mgn-preview-action svg,.mgn-project-action,.mgn-project-action svg,.mgn-app-lesson,.mgn-app-option,.mgn-lightbox-btn,.mgn-lightbox-link,.mgn-deck-card,.mgn-moment-photo img,.mgn-moment-expand,.mgn-moments-dot span,.mgn-moments-btn{transition:none}
+  .mgn-portrait-img img,.mgn-testi-avatar-img img,.mgn-testi-dot span,.mgn-testi-btn,.mgn-foot-logo,.mgn-foot-link,.mgn-tool,.mgn-tech-card,.mgn-links a,.mgn-card>button,.mgn-qr,.mgn-coverflow-slide,.mgn-coverflow-dot span,.mgn-coverflow-btn,.mgn-preview-card,.mgn-preview-frame img,.mgn-preview-action,.mgn-preview-action svg,.mgn-project-action,.mgn-project-action svg,.mgn-app-lesson,.mgn-app-option,.mgn-lightbox-btn,.mgn-lightbox-link,.mgn-deck-card,.mgn-moment-photo img,.mgn-moment-expand,.mgn-moments-dot span,.mgn-moments-btn{transition:none}
   .mgn-tech-card:hover,.mgn-tech-card:focus-visible,.mgn-tech-card[data-on=true],.mgn-links a:hover,.mgn-links a:focus-visible,.mgn-testi-btn:hover,.mgn-testi-btn:focus-visible,.mgn-testi-stage:hover .mgn-testi-avatar-img img,.mgn-foot-brand:hover .mgn-foot-logo,.mgn-foot-brand:focus-visible .mgn-foot-logo{transform:none}
-  .mgn-preview-card:hover,.mgn-preview-card:active,.mgn-preview-card:hover .mgn-preview-frame img,.mgn-preview-card:hover .mgn-preview-action svg,.mgn-project-action:hover,.mgn-project-action:active,.mgn-project-action:hover svg,.mgn-lightbox-btn:hover,.mgn-lightbox-link:hover,.mgn-deck-card[data-top="true"]:hover .mgn-moment-photo img,.mgn-moment-expand:hover,.mgn-moments-btn:hover,.mgn-moments-btn:focus-visible{transform:none}
+  .mgn-coverflow-slide.swiper-slide-active .mgn-preview-card:hover .mgn-preview-frame img,.mgn-coverflow-slide.swiper-slide-active .mgn-preview-card:hover .mgn-preview-action svg,.mgn-coverflow-btn:hover,.mgn-coverflow-btn:focus-visible,.mgn-project-action:hover,.mgn-project-action:active,.mgn-project-action:hover svg,.mgn-lightbox-btn:hover,.mgn-lightbox-link:hover,.mgn-deck-card[data-top="true"]:hover .mgn-moment-photo img,.mgn-moment-expand:hover,.mgn-moments-btn:hover,.mgn-moments-btn:focus-visible{transform:none}
 }
 `
 
@@ -3207,6 +3244,319 @@ function MomentsDeck({
   )
 }
 
+function PreviewsCoverflow({
+  previews,
+  label,
+  labels,
+  loadedSrcs,
+  onImageLoad,
+  onOpenLightbox,
+}: {
+  previews: MgnProjectPreview[]
+  label: string
+  labels: MgnLabels
+  loadedSrcs: Record<string, boolean>
+  onImageLoad: (src: string) => void
+  onOpenLightbox: (index: number, trigger: HTMLButtonElement | null, onSync: (idx: number) => void) => void
+}) {
+  const total = previews.length
+  const initialIndex = total >= 3 ? Math.floor((total - 1) / 2) : 0
+  const [active, setActive] = React.useState(initialIndex)
+  const containerRef = React.useRef<HTMLDivElement | null>(null)
+  const swiperRef = React.useRef<Swiper | null>(null)
+  const draggedRef = React.useRef(false)
+  const dragResetTimerRef = React.useRef<number | null>(null)
+
+  const safeActive = total > 0 ? clamp(active, 0, total - 1) : 0
+  const keysSig = previews.map((item) => item.href || item.title).join("|")
+
+  const syncIndex = React.useCallback((nextIdx: number) => {
+    if (total <= 0) return
+    const target = ((nextIdx % total) + total) % total
+    setActive(target)
+    if (swiperRef.current && !swiperRef.current.destroyed) {
+      swiperRef.current.slideTo(target)
+    }
+  }, [total])
+
+  useIso(() => {
+    const el = containerRef.current
+    if (!el || total === 0) return
+
+    const reduce = reducedMotion()
+    const startIdx = total >= 3 ? Math.floor((total - 1) / 2) : 0
+
+    const instance = new Swiper(el, {
+      modules: [EffectCoverflow],
+      effect: "coverflow",
+      grabCursor: total > 1,
+      centeredSlides: true,
+      slidesPerView: "auto",
+      initialSlide: startIdx,
+      rewind: total > 1,
+      speed: reduce ? 0 : 420,
+      threshold: 6,
+      allowTouchMove: total > 1,
+      preventClicks: true,
+      preventClicksPropagation: true,
+      watchSlidesProgress: true,
+      observer: true,
+      observeParents: true,
+      coverflowEffect: reduce
+        ? {
+            rotate: 0,
+            stretch: 0,
+            depth: 0,
+            scale: 0.94,
+            modifier: 1,
+            slideShadows: false,
+          }
+        : {
+            rotate: 42,
+            stretch: 36,
+            depth: 125,
+            modifier: 1,
+            slideShadows: true,
+          },
+      on: {
+        touchStart() {
+          if (dragResetTimerRef.current) {
+            window.clearTimeout(dragResetTimerRef.current)
+            dragResetTimerRef.current = null
+          }
+          draggedRef.current = false
+        },
+        sliderMove() {
+          draggedRef.current = true
+        },
+        touchEnd() {
+          if (dragResetTimerRef.current) window.clearTimeout(dragResetTimerRef.current)
+          dragResetTimerRef.current = window.setTimeout(() => {
+            draggedRef.current = false
+            dragResetTimerRef.current = null
+          }, 80)
+        },
+        activeIndexChange(sw) {
+          setActive(sw.activeIndex)
+        },
+      },
+    })
+
+    swiperRef.current = instance
+    setActive(instance.activeIndex)
+
+    const ro = new ResizeObserver(() => {
+      if (!instance.destroyed) instance.update()
+    })
+    ro.observe(el)
+
+    return () => {
+      if (dragResetTimerRef.current) {
+        window.clearTimeout(dragResetTimerRef.current)
+        dragResetTimerRef.current = null
+      }
+      ro.disconnect()
+      swiperRef.current = null
+      if (!instance.destroyed) instance.destroy(true, true)
+    }
+  }, [total, keysSig])
+
+  const goPrev = React.useCallback(() => {
+    if (total < 2) return
+    swiperRef.current?.slidePrev()
+  }, [total])
+
+  const goNext = React.useCallback(() => {
+    if (total < 2) return
+    swiperRef.current?.slideNext()
+  }, [total])
+
+  const goTo = React.useCallback((idx: number) => {
+    if (total < 2) return
+    swiperRef.current?.slideTo(idx)
+  }, [total])
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (total < 2) return
+    if (event.key === "ArrowRight") {
+      event.preventDefault()
+      goNext()
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault()
+      goPrev()
+    }
+  }
+
+  if (total === 0) return null
+
+  const currentItem = previews[safeActive]
+
+  return (
+    <div
+      className="mgn-coverflow"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label={label}
+      onKeyDown={handleKeyDown}
+    >
+      {total > 1 && (
+        <div className="mgn-coverflow-top">
+          <span className="mgn-coverflow-hint" aria-hidden="true">
+            <svg viewBox="0 0 24 16">
+              <path d="M5 8h14M15 4l4 4-4 4M9 4 5 8l4 4" />
+            </svg>
+            <span>{labels.previewsHint}</span>
+          </span>
+        </div>
+      )}
+
+      <div
+        ref={containerRef}
+        className="swiper mgn-coverflow-swiper"
+        data-single={total === 1 ? "true" : undefined}
+      >
+        <div className="swiper-wrapper">
+          {previews.map((item, idx) => {
+            const actionText = item.actionLabel || labels.previewAction
+            const isActive = idx === safeActive
+            const eager = Math.abs(idx - safeActive) <= 1
+            const cardContent = (
+              <>
+                <span className="mgn-preview-frame" data-loaded={item.src ? (loadedSrcs[item.src] ? "true" : undefined) : "true"}>
+                  {item.src && (
+                    <Image
+                      src={item.src}
+                      alt={item.alt}
+                      fill
+                      sizes="(max-width: 640px) 74vw, (max-width: 960px) 60vw, 400px"
+                      loading={eager ? "eager" : "lazy"}
+                      draggable={false}
+                      onLoad={() => onImageLoad(item.src)}
+                    />
+                  )}
+                  {item.badge && (
+                    <span
+                      className="mgn-preview-badge"
+                      data-status={item.actionLabel === "Chơi ngay" ? "ready" : "pending"}
+                    >
+                      <span className="mgn-preview-badge-dot" aria-hidden="true" />
+                      {item.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="mgn-preview-body">
+                  <span className="mgn-preview-title">{item.title}</span>
+                  <span className="mgn-preview-action" aria-hidden="true">
+                    <span>{actionText}</span>
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 8h10M9 4l4 4-4 4" />
+                    </svg>
+                  </span>
+                </span>
+              </>
+            )
+
+            return (
+              <div className="swiper-slide mgn-coverflow-slide" key={item.href || item.title}>
+                {item.href ? (
+                  <Link
+                    href={item.href}
+                    className="mgn-preview-card"
+                    draggable={false}
+                    aria-label={`${actionText} ${item.title}`}
+                    aria-current={isActive ? "true" : undefined}
+                    onFocus={() => {
+                      if (!isActive) goTo(idx)
+                    }}
+                    onClick={(event) => {
+                      if (draggedRef.current) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        return
+                      }
+                      if (!isActive) {
+                        event.preventDefault()
+                        goTo(idx)
+                      }
+                    }}
+                  >
+                    {cardContent}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="mgn-preview-card"
+                    aria-label={`${labels.viewPreview} ${item.title}`}
+                    aria-current={isActive ? "true" : undefined}
+                    onFocus={() => {
+                      if (!isActive) goTo(idx)
+                    }}
+                    onClick={(event) => {
+                      if (draggedRef.current) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        return
+                      }
+                      if (!isActive) {
+                        goTo(idx)
+                        return
+                      }
+                      onOpenLightbox(idx, event.currentTarget, syncIndex)
+                    }}
+                  >
+                    {cardContent}
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {total > 1 && (
+        <div className="mgn-coverflow-nav">
+          <div className="mgn-coverflow-dots" role="group" aria-label={label}>
+            {previews.map((item, idx) => (
+              <button
+                key={item.href || item.title}
+                type="button"
+                className="mgn-coverflow-dot"
+                aria-label={labels.goToPreview(idx + 1, item.title)}
+                aria-current={idx === safeActive ? "true" : undefined}
+                onClick={() => goTo(idx)}
+              >
+                <span aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          <div className="mgn-coverflow-controls">
+            <span className="mgn-coverflow-count" aria-live="polite" aria-atomic="true">
+              {pad2(safeActive + 1)} / {pad2(total)}
+            </span>
+            <button
+              type="button"
+              className="mgn-coverflow-btn"
+              aria-label={labels.prevPreview}
+              onClick={goPrev}
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 5 7.5 10l5 5" /></svg>
+            </button>
+            <button
+              type="button"
+              className="mgn-coverflow-btn"
+              aria-label={labels.nextPreview}
+              onClick={goNext}
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 12.5 10l-5 5" /></svg>
+            </button>
+          </div>
+        </div>
+      )}
+      <span className="sr-only" aria-live="polite">{currentItem.title}</span>
+    </div>
+  )
+}
+
 function ProjectList({ info, projects, note, labels }: { info: SheetInfo; projects: MgnProject[]; note?: string; labels: MgnLabels }) {
   const [lightbox, setLightbox] = React.useState<{
     items: MgnProjectPreview[]
@@ -3272,70 +3622,21 @@ function ProjectList({ info, projects, note, labels }: { info: SheetInfo; projec
                   <div className="mgn-project-media">
                     {project.appPreview && <AppPreviewFrame preview={project.appPreview} labels={labels} />}
                     {project.previews && project.previews.length > 0 && (
-                      <ul className="mgn-project-previews">
-                        {project.previews.map((item, idx) => {
-                          const actionText = item.actionLabel || labels.previewAction
-                          const cardContent = (
-                            <>
-                              <span className="mgn-preview-frame" data-loaded={item.src ? (loadedSrcs[item.src] ? "true" : undefined) : "true"}>
-                                {item.src && (
-                                  <Image
-                                    src={item.src}
-                                    alt={item.alt}
-                                    fill
-                                    sizes="(max-width: 640px) 92vw, (max-width: 960px) 46vw, 480px"
-                                    onLoad={() => markLoaded(item.src)}
-                                  />
-                                )}
-                                {item.badge && (
-                                  <span
-                                    className="mgn-preview-badge"
-                                    data-status={item.actionLabel === "Chơi ngay" ? "ready" : "pending"}
-                                  >
-                                    <span className="mgn-preview-badge-dot" aria-hidden="true" />
-                                    {item.badge}
-                                  </span>
-                                )}
-                              </span>
-                              <span className="mgn-preview-body">
-                                <span className="mgn-preview-title">{item.title}</span>
-                                <span className="mgn-preview-action" aria-hidden="true">
-                                  <span>{actionText}</span>
-                                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 8h10M9 4l4 4-4 4" />
-                                  </svg>
-                                </span>
-                              </span>
-                            </>
-                          )
-
-                          return (
-                            <li key={item.href || item.title}>
-                              {item.href ? (
-                                <Link
-                                  href={item.href}
-                                  className="mgn-preview-card"
-                                  aria-label={`${actionText} ${item.title}`}
-                                >
-                                  {cardContent}
-                                </Link>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="mgn-preview-card"
-                                  aria-label={`${labels.viewPreview} ${item.title}`}
-                                  onClick={(event) => {
-                                    triggerRef.current = event.currentTarget
-                                    setLightbox({ items: project.previews!, index: idx })
-                                  }}
-                                >
-                                  {cardContent}
-                                </button>
-                              )}
-                            </li>
-                          )
-                        })}
-                      </ul>
+                      <PreviewsCoverflow
+                        previews={project.previews}
+                        label={project.name}
+                        labels={labels}
+                        loadedSrcs={loadedSrcs}
+                        onImageLoad={markLoaded}
+                        onOpenLightbox={(idx, trigger, onSync) => {
+                          triggerRef.current = trigger
+                          setLightbox({
+                            items: project.previews!,
+                            index: idx,
+                            onSync,
+                          })
+                        }}
+                      />
                     )}
                     {project.moments && project.moments.length > 0 && (
                       <MomentsDeck
