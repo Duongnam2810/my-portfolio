@@ -1,7 +1,66 @@
 "use client"
 
-import MarginaliaPortfolioTemplate from "./dnam-portfolio-template"
+import MarginaliaPortfolioTemplate, { type MgnProjectMoment } from "./dnam-portfolio-template"
 import type { PowerPointGame } from "@/src/lib/games-shared"
+
+const TEACHING_MOMENTS: MgnProjectMoment[] = [
+  {
+    src: "/moments/image (6).webp",
+    alt: "Thầy Dương Tấn Nam chụp ảnh lưu niệm cùng tập thể học sinh trong chuyến trải nghiệm ngoài trời",
+    caption: "Cả đám đi trải nghiệm, đứa nào cũng giơ ngón cái",
+    tag: "Ngoại khóa",
+    position: "50% 56%",
+  },
+  {
+    src: "/moments/image (2).webp",
+    alt: "Học sinh lớp 9A12 tươi cười trước màn hình trao thưởng trò chơi Ai là triệu phú trên lớp",
+    caption: "9A12 ẵm giải Ai là triệu phú",
+    tag: "Lớp 9A12",
+    position: "50% 42%",
+  },
+  {
+    src: "/moments/image (3).webp",
+    alt: "Học sinh lớp 7A11 hào hứng bên bảng trao thưởng trò chơi Ai là triệu phú trong tiết Tin học 7",
+    caption: "7A11 về đích, vui tới mức không nói nên lời",
+    tag: "Lớp 7A11",
+    position: "50% 45%",
+  },
+  {
+    src: "/moments/image.webp",
+    alt: "Học sinh cầm micro thuyết trình bài trình chiếu nhóm chủ đề Bạo lực học đường tại phòng Tin học",
+    caption: "Cầm mic, nói về bạo lực học đường trước cả lớp",
+    tag: "Tiết thực hành",
+    position: "50% 52%",
+  },
+  {
+    src: "/moments/image (4).webp",
+    alt: "Học sinh trình bày slide nhóm trước lớp trong phòng Tin học",
+    caption: "Slide nhóm tự làm, tự lên trình bày",
+    tag: "Thuyết trình",
+    position: "50% 50%",
+  },
+  {
+    src: "/moments/image (5).webp",
+    alt: "Học sinh đứng thuyết trình và dẫn dắt nội dung thảo luận tại phòng máy tính",
+    caption: "Chiếu video xong, để các em tự nói",
+    tag: "Lớp học",
+    position: "50% 54%",
+  },
+  {
+    src: "/moments/image (1).webp",
+    alt: "Toàn cảnh phòng Tin học trường THCS Cát Quế A trong một buổi học và thực hành trên máy tính",
+    caption: "Một buổi ở phòng máy",
+    tag: "Phòng máy",
+    position: "50% 62%",
+  },
+  {
+    src: "/moments/image (7).webp",
+    alt: "Các học viên tập trung thao tác và thực hành với máy tính, tai nghe trong phòng Tin học",
+    caption: "Ai cũng cắm cúi vào máy của mình",
+    tag: "Thực hành",
+    position: "50% 58%",
+  },
+]
 
 export default function Demo({
   powerPointGames = [],
@@ -23,48 +82,48 @@ export default function Demo({
       portraitPosition="50% 72%"
       traits={["dnam2810", "Dạy Tin học", "Lập trình", "Khối 6–9", "Học sinh giỏi"]}
       greeting="Chào bạn."
-      bio="Tôi là Dương Tấn Nam (dnam2810), từng là lập trình viên và hiện là giáo viên Tin học THCS, dạy các lớp từ 6 đến 9 và bồi dưỡng học sinh giỏi. Tôi mong được đồng hành lâu dài cùng học sinh THCS trong hành trình làm quen với máy tính và tư duy lập trình. Tôi theo đuổi cách dạy “học qua làm”: đi từ ví dụ thực tế, để các em tự thử, sửa lỗi và tạo ra sản phẩm của mình."
-      educationIntro="Tôi đến với lớp học sau một chặng làm phần mềm."
+      bio="Tôi là Nam. Sáu năm ngồi code cho các công ty phần mềm, rồi tôi rẽ sang đứng lớp. Giờ tôi dạy Tin học cho học sinh THCS từ lớp 6 đến lớp 9, kèm thêm đội tuyển học sinh giỏi. Trên lớp tôi ít nói lý thuyết suông: cho các em bắt tay vào làm, sai thì sửa, chạy được rồi mới thấm. Với tôi, một tiết học ổn là tiết các em ra về với thứ gì đó *tự tay làm ra*."
+      educationIntro="Đường lên bục giảng của tôi đi vòng qua sáu năm viết code."
       educationLanes={{ main: "Công nghệ thông tin", branch: "Nghiệp vụ sư phạm" }}
       education={[
         {
           title: "Giáo viên Tin học",
           period: "Từ 09/2026",
-          summary: "Dạy Tin học khối 6–9 tại trường THCS.",
+          summary: "Dạy Tin học từ lớp 6 đến lớp 9.",
           place: "Trường THCS Dương Hòa I – Phân hiệu Cát Quế A",
-          description: "Tôi dạy từ khối 6 đến khối 9. Việc đứng lớp giúp tôi nhìn lại những khái niệm và thao tác Tin học quen thuộc từ góc độ của học sinh mới bắt đầu.",
+          description: "Đứng lớp rồi mới thấy: những thứ mình quen tay suốt bao năm, với một đứa lớp 6 lại hoàn toàn mới. Mỗi tiết học là một lần tôi tập giải thích lại cho thật đơn giản.",
         },
         {
           title: "Chứng chỉ nghiệp vụ sư phạm",
           period: "2025",
           lane: "branch",
-          summary: "Tốt nghiệp loại giỏi, chuẩn bị chuyển sang giảng dạy.",
+          summary: "Tốt nghiệp loại giỏi, chính thức chuyển nghề.",
           place: "Đại học Sư phạm Hà Nội 2",
-          description: "Tôi được trang bị phương pháp tổ chức lớp học, thiết kế bài giảng và đánh giá học sinh để chuyển từ nghề lập trình sang giảng dạy.",
+          description: "Code thì tôi biết, nhưng dạy người khác là chuyện khác hẳn. Khóa học này cho tôi cách soạn một tiết học, giữ nhịp cả lớp và chấm điểm sao cho công bằng.",
         },
         {
           title: "Lập trình viên Full stack",
           period: "2019–2025",
-          summary: "6 năm, hơn 20 dự án phần mềm.",
+          summary: "6 năm, hơn 20 dự án.",
           place: "Công ty phần mềm (outsource)",
-          description: "Tôi xây dựng chức năng, sửa lỗi, làm việc nhóm và trao đổi trực tiếp với khách hàng. Công việc dạy tôi chia một yêu cầu lớn thành các bước nhỏ, tìm lỗi có hệ thống và giải thích kỹ thuật bằng ngôn ngữ dễ hiểu. Tôi mang những thói quen đó vào lớp học để dạy học sinh phân tích vấn đề, thử và sửa lỗi.",
+          description: "Làm outsource là deadline dí liên tục, yêu cầu đổi xoành xoạch, và khách hàng không phải ai cũng rành kỹ thuật. Tôi học được cách chẻ việc lớn thành việc nhỏ, dò lỗi có đầu có đuôi, và nói chuyện kỹ thuật bằng tiếng người. Giờ tôi dạy lại học sinh đúng mấy thói quen đó.",
           tags: [".NET", "Angular", "React"],
         },
         {
           title: "Cử nhân Công nghệ thông tin",
           period: "Tốt nghiệp 2019",
-          summary: "Nền tảng lập trình và tư duy giải quyết vấn đề.",
-          description: "Tôi được học nền tảng về lập trình, cơ sở dữ liệu và tư duy giải quyết vấn đề. Đó là gốc cho cả công việc lập trình lẫn giảng dạy Tin học.",
+          summary: "Nơi tôi viết những dòng code đầu tiên.",
+          description: "Những năm học lập trình, cơ sở dữ liệu và những đêm ngồi debug tới khuya. Cả nghề code lẫn nghề dạy sau này đều bắt đầu từ đây.",
         },
       ]}
       cvUrl={null}
       qrImage="/zalo-qr.png"
-      cvNote="Quét mã để kết nối Zalo với tôi"
+      cvNote="Quét mã, nhắn Zalo cho tôi"
       languages={[{ name: "Tiếng Anh – Chứng chỉ B1", level: "B1", value: 0.7 }]}
       techGroups={[
         {
           title: "Ngôn ngữ lập trình",
-          description: "Các ngôn ngữ cốt lõi dùng cho web, backend và giảng dạy lập trình.",
+          description: "Viết web, làm backend, và dạy học sinh lập trình.",
           items: [
             { name: "TypeScript", icon: "typescript", note: "JavaScript có kiểm soát kiểu dữ liệu" },
             { name: "JavaScript", icon: "javascript", note: "Tương tác và xử lý phía trình duyệt" },
@@ -77,7 +136,7 @@ export default function Demo({
         },
         {
           title: "Framework",
-          description: "Thư viện, framework và môi trường phát triển ứng dụng web.",
+          description: "Bộ đồ nghề để dựng ứng dụng web.",
           items: [
             { name: "React", icon: "react", note: "Thư viện xây dựng giao diện tương tác" },
             { name: "Node.js", icon: "nodejs", note: "Môi trường chạy JavaScript phía máy chủ" },
@@ -87,7 +146,7 @@ export default function Demo({
         },
         {
           title: "Tools",
-          description: "Cơ sở dữ liệu, trình soạn thảo, hạ tầng triển khai và thiết kế học liệu.",
+          description: "Từ database, deploy cho tới làm slide bài giảng: mấy thứ tôi mở thường xuyên nhất.",
           items: [
             { name: "PostgreSQL", icon: "postgresql", note: "Hệ quản trị cơ sở dữ liệu quan hệ" },
             { name: "SQL Server", icon: "sqlserver", note: "Hệ quản trị cơ sở dữ liệu của Microsoft" },
@@ -109,7 +168,7 @@ export default function Demo({
         },
         {
           title: "AI Agent",
-          description: "Các trợ lý AI hỗ trợ lập trình, rà soát mã nguồn và xây dựng sản phẩm.",
+          description: "Trợ thủ giúp tôi code nhanh hơn và soát lỗi kỹ hơn.",
           items: [
             { name: "Codex", icon: "codex", note: "Tác tử lập trình của OpenAI" },
             { name: "Antigravity", icon: "antigravity", note: "Môi trường phát triển cùng tác tử AI của Google" },
@@ -118,77 +177,22 @@ export default function Demo({
           ],
         },
       ]}
-      toolNote="Chọn một công nghệ để xem mô tả."
-      skillsIntro="Các ngôn ngữ, framework, công cụ và AI Agent tôi sử dụng trong phát triển phần mềm và xây dựng học liệu."
+      toolNote="Bấm vào một món để xem tôi dùng nó làm gì."
+      skillsIntro="Những thứ tôi dùng để viết phần mềm, soạn bài và làm trò chơi cho học sinh."
       books={[]}
       projectsLayout="list"
-      projectsNote="Các sản phẩm web và học liệu tôi xây dựng phục vụ giảng dạy môn Tin học bậc THCS."
+      projectsNote="Mấy thứ tôi làm ra cho lớp học, và những lúc đáng nhớ cùng học trò."
       projects={[
-        {
-          name: "Cùng học Tin",
-          kind: "Website học Tin học",
-          summary: "Tôi xây dựng Cùng học Tin để học sinh THCS tự học bài mới, làm bài tập thực hành và làm bài kiểm tra trực tuyến môn Tin học.",
-          highlights: [
-            "Dành cho học sinh Tin học khối 6–9",
-            "Bài học bám sát chương trình trên lớp",
-            "Bài tập luyện tập và kiểm tra trực tuyến",
-          ],
-          appPreview: {
-            brand: "Cùng học Tin",
-            context: "Tin học THCS · Khối 6–9",
-            lessonsLabel: "Chủ đề học tập",
-            practiceLabel: "Câu hỏi luyện tập nhanh",
-            lessons: [
-              {
-                tag: "Khối 6",
-                title: "Thông tin và dữ liệu",
-                topic: "Đơn vị đo dung lượng lưu trữ",
-                question: "Trong tin học, đơn vị cơ bản dùng để đo dung lượng lưu trữ dữ liệu là gì?",
-                options: [
-                  { text: "Byte (B)", correct: true },
-                  { text: "Hertz (Hz)" },
-                  { text: "Pixel (px)" },
-                ],
-                feedback: "1 Byte gồm 8 bit, là đơn vị cơ bản để đo dung lượng lưu trữ dữ liệu.",
-              },
-              {
-                tag: "Khối 7",
-                title: "Công thức bảng tính",
-                topic: "Sử dụng hàm tính toán cơ bản",
-                question: "Để tính giá trị trung bình của vùng ô từ B2 đến B6, ta dùng hàm nào?",
-                options: [
-                  { text: "=SUM(B2:B6)" },
-                  { text: "=AVERAGE(B2:B6)", correct: true },
-                  { text: "=MAX(B2:B6)" },
-                ],
-                feedback: "Hàm AVERAGE tính trung bình cộng các giá trị số trong vùng ô đã chọn.",
-              },
-              {
-                tag: "Khối 8",
-                title: "Thuật toán và rẽ nhánh",
-                topic: "Điều khiển luồng thực hiện chương trình",
-                question: "Cấu trúc nào thực hiện một khối lệnh tùy theo điều kiện cho trước đúng hay sai?",
-                options: [
-                  { text: "Cấu trúc tuần tự" },
-                  { text: "Cấu trúc rẽ nhánh", correct: true },
-                  { text: "Cấu trúc lặp vô hạn" },
-                ],
-                feedback: "Cấu trúc rẽ nhánh chọn nhánh xử lý phù hợp dựa trên kết quả kiểm tra điều kiện.",
-              },
-            ],
-          },
-          images: [],
-        },
         {
           name: "Trò chơi PowerPoint",
           kind: "Học liệu Tin học",
-          summary: "Tôi thiết kế bộ trò chơi tương tác trên PowerPoint để học sinh vừa học vừa chơi, dễ chiếu trực tiếp trên lớp và thay đổi câu hỏi theo từng bài.",
+          summary: "Học sinh ngồi nghe giảng lâu là bắt đầu lơ đãng, nên tôi làm game. Tất cả chạy trên PowerPoint: chiếu lên là chơi, sang bài mới thì thay bộ câu hỏi là xong.",
           highlights: [
-            gameCount > 0 ? `${gameCount} mẫu trò chơi định dạng 16:9` : "Bộ trò chơi tương tác định dạng 16:9",
+            gameCount > 0 ? `${gameCount} trò chơi, khung hình 16:9` : "Trò chơi khung hình 16:9",
             hasPlayableGames
-              ? "Chơi và tương tác trực tiếp ngay trên trình duyệt"
-              : "Sẵn sàng chơi trực tiếp trên trình duyệt (tỷ lệ 16:9, toàn màn hình)",
-            "Dễ thay câu hỏi theo nội dung từng tiết học",
+              ? "Chơi được ngay trên trình duyệt"
+              : "Chơi trên trình duyệt, toàn màn hình 16:9",
+            "Đổi câu hỏi theo từng bài, không cần làm lại từ đầu",
           ],
           images: [],
           previews: powerPointGames.map((game) => ({
@@ -200,13 +204,25 @@ export default function Demo({
             badge: game.isPlayable ? "Chơi trực tiếp" : "Đang cập nhật",
           })),
         },
+        {
+          name: "Khoảnh khắc",
+          kind: "Nhật ký đứng lớp",
+          summary: "Ảnh chụp vội giữa giờ: lúc các em lên thuyết trình, lúc cả lớp hò reo vì thắng game, lúc cả đám kéo nhau đi trải nghiệm. Không có trong giáo án, nhưng là phần tôi muốn nhớ nhất.",
+          highlights: [
+            `${TEACHING_MOMENTS.length} tấm ảnh, trên lớp lẫn ngoại khóa`,
+            "Thuyết trình, thực hành, chơi game, đi trải nghiệm",
+            "Vuốt để lật, bấm vào ảnh để xem to",
+          ],
+          images: [],
+          moments: TEACHING_MOMENTS,
+        },
       ]}
       testimonialsNote="Từ khách hàng và đồng nghiệp từng đồng hành"
       testimonials={[
         {
           quote:
             "Nam luôn biết cách chia một yêu cầu phức tạp thành từng bước *rõ ràng và dễ kiểm soát*. Trong dự án cổng quản trị nội bộ kéo dài 8 tháng, tiến độ và chất lượng bàn giao gần như chưa từng làm nhóm sản phẩm phải lo lắng.",
-          name: "Nguyễn Minh Quang",
+          name: "Codex",
           role: "Product Manager",
           company: "NovaSoft Labs",
           context: "Dự án Enterprise Web · 2024",
@@ -221,7 +237,7 @@ export default function Demo({
         {
           quote:
             "Điểm tôi đánh giá cao nhất ở Nam là khả năng [giải thích kỹ thuật dễ hiểu] cho cả phía khách hàng lẫn lập trình viên mới. Cách xử lý lỗi có hệ thống giúp đội ngũ rút ngắn đáng kể thời gian rà soát trước mỗi đợt phát hành.",
-          name: "Trần Thu Hà",
+          name: "Antigravity",
           role: "Engineering Manager",
           company: "FinBridge Digital",
           context: "Hệ thống thanh toán · 2023",
@@ -237,7 +253,7 @@ export default function Demo({
         {
           quote:
             "Website *Cùng học Tin* và bộ trò chơi PowerPoint do thầy Nam xây dựng giúp tiết thực hành trở nên sinh động hơn hẳn. Học sinh hào hứng tự thử, tự sửa lỗi và nắm chắc bài ngay tại lớp.",
-          name: "Lê Hoàng Anh",
+          name: "Cursor",
           role: "Tổ trưởng chuyên môn",
           company: "THCS Dương Hòa I",
           context: "Học liệu Tin học · 2026",
@@ -251,14 +267,14 @@ export default function Demo({
           ),
         },
       ]}
-      factsNote="Ngoài giờ lên lớp"
+      factsNote="Hết giờ dạy thì tôi…"
       facts={[
-        { doodle: "camera", text: "Xem phim" },
-        { doodle: "headphones", text: "Nghe nhạc" },
-        { doodle: "dumbbell", text: "Gym" },
-        { doodle: "basketball", text: "Bóng rổ" },
-        { doodle: "soccer", text: "Bóng đá" },
-        { doodle: "pencil", text: "Lập trình" },
+        { doodle: "camera", text: "Cày phim" },
+        { doodle: "headphones", text: "Đeo tai nghe, bật nhạc" },
+        { doodle: "dumbbell", text: "tập gym tại nhà" },
+        { doodle: "basketball", text: "Ném vài quả bóng rổ" },
+        { doodle: "soccer", text: "Đá bóng với anh em" },
+        { doodle: "pencil", text: "Code dự án riêng" },
       ]}
       thanks="Kết nối"
       email="dnam2810@gmail.com"
@@ -266,15 +282,15 @@ export default function Demo({
         { label: "GitHub", href: "https://github.com/Duongnam2810", icon: "github" },
         { label: "Facebook", href: "https://www.facebook.com/", icon: "facebook" },
         { label: "Instagram", href: "https://www.instagram.com/", icon: "instagram" },
-        { label: "TikTok", href: "https://www.tiktok.com/", icon: "tiktok" },
-        { label: "Zalo", href: "https://zalo.me/", icon: "zalo" },
+        { label: "TikTok", href: "https://www.tiktok.com/@dnam2810?_r=1&_t=ZS-9C9ouUEb6bC", icon: "tiktok" },
+        { label: "Zalo", href: "https://zalo.me/84357590993", icon: "zalo" },
       ]}
-      letter={"Cảm ơn bạn đã ghé qua.\n\nNếu muốn trao đổi về việc dạy Tin học hoặc một sản phẩm công nghệ, bạn có thể gửi email cho tôi."}
+      letter={"Cảm ơn bạn đã đọc tới đây.\n\nMuốn bàn chuyện dạy Tin, làm phần mềm, hay đơn giản là rủ đi chơi bóng, cứ nhắn tôi. Email hay Zalo đều được, tôi sẽ trả lời."}
       footerLinks={[
         { label: "Giới thiệu", section: "hello" },
         { label: "Hành trình", section: "education" },
         { label: "Công nghệ", section: "skills" },
-        { label: "Sản phẩm", section: "projects" },
+        { label: "Giảng dạy", section: "projects" },
         { label: "Lời chứng thực", section: "testimonials" },
       ]}
       showVisitCount={true}

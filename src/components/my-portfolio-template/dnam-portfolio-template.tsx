@@ -32,6 +32,17 @@ export type MgnProjectPreview = {
   badge?: string
 }
 
+export type MgnProjectMoment = {
+  src: string
+  alt: string
+  /** Short handwritten caption shown under the photo (Pangolin font). */
+  caption: string
+  /** Optional small context label, e.g. class name or activity. */
+  tag?: string
+  /** Optional CSS object-position inside the 4:3 card frame (default "50% 50%"). */
+  position?: string
+}
+
 export type MgnProjectAppLesson = {
   tag: string
   title: string
@@ -72,6 +83,8 @@ export type MgnProject = {
   images: string[]
   /** Named previews for the project list. */
   previews?: MgnProjectPreview[]
+  /** Stacked Polaroid-style photo cards for teaching moments / galleries. */
+  moments?: MgnProjectMoment[]
   /** Which mock screens the three phones show. */
   screens?: MgnScreen[]
   /** The app's own UI colour inside the screens. */
@@ -688,6 +701,11 @@ const LABELS = {
     prevPreview: "Previous slide",
     nextPreview: "Next slide",
     closePreview: "Close preview",
+    momentsHint: "drag or swipe to flip",
+    prevMoment: "Previous photo",
+    nextMoment: "Next photo",
+    goToMoment: (n: number) => `View photo ${n}`,
+    expandMoment: "Expand",
     correctAnswer: "Correct",
     tryAgainAnswer: "Try another choice",
     selectAnswerHint: "Choose an answer to check your result.",
@@ -709,7 +727,7 @@ const LABELS = {
     footerNavLabel: "Footer navigation",
   },
   vi: {
-    sections: { cover: "mở đầu", hello: "giới thiệu", education: "hành trình", skills: "công nghệ", projects: "sản phẩm và học liệu", cases: "chi tiết", testimonials: "lời chứng thực", facts: "sở thích", thanks: "kết nối" },
+    sections: { cover: "mở đầu", hello: "giới thiệu", education: "hành trình", skills: "công nghệ", projects: "giảng dạy", cases: "chi tiết", testimonials: "lời chứng thực", facts: "sở thích", thanks: "kết nối" },
     contents: "Mục lục",
     darkMode: "Giao diện tối",
     switchToLight: "Chuyển sang giao diện sáng",
@@ -717,12 +735,12 @@ const LABELS = {
     menuLabel: "Mục lục",
     close: "Đóng ×",
     scroll: "Cuộn xuống",
-    viewWork: "Xem sản phẩm và học liệu",
+    viewWork: "Xem mục giảng dạy",
     openCv: "Mở CV của tôi",
     scan: "Quét mã",
     languages: "Ngoại ngữ",
     toolkitNote: "",
-    projectsHeading: "Sản phẩm và học liệu",
+    projectsHeading: "Giảng dạy",
     openProject: (name: string) => `Tìm hiểu ${name}`,
     challenge: "Thử thách của tôi",
     visitProject: "Xem chi tiết",
@@ -732,6 +750,11 @@ const LABELS = {
     prevPreview: "Ảnh trước",
     nextPreview: "Ảnh tiếp theo",
     closePreview: "Đóng xem trước",
+    momentsHint: "kéo hoặc vuốt để lật ảnh",
+    prevMoment: "Ảnh trước",
+    nextMoment: "Ảnh tiếp theo",
+    goToMoment: (n: number) => `Xem ảnh số ${n}`,
+    expandMoment: "Xem lớn",
     correctAnswer: "Chính xác",
     tryAgainAnswer: "Thử chọn đáp án khác",
     selectAnswerHint: "Chọn một đáp án để kiểm tra kết quả.",
@@ -1032,6 +1055,48 @@ const CSS = `
 .mgn-preview-action{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:.8125rem;font-weight:500;color:color-mix(in oklab,var(--fg) 72%,transparent)}
 .mgn-preview-action svg{width:14px;height:14px;transition:transform 150ms cubic-bezier(.2,.8,.2,1)}
 
+/* stacked Polaroid-style photo moments deck */
+.mgn-moments{--mgn-card-bg:#f3f1eb;--mgn-card-bg-2:#e7e4dc;--mgn-card-bg-3:#dbd7cd;--mgn-card-border:rgba(36,36,38,.14);--mgn-card-ink:#242426;--mgn-card-pen:#4f55cc;--mgn-card-tag-bg:rgba(79,85,204,.09);--mgn-card-tag-border:rgba(79,85,204,.24);--mgn-card-well:#d6d3ca;--mgn-card-shadow:0 24px 48px -20px rgba(0,0,0,.58),0 8px 18px -8px rgba(0,0,0,.38);--mgn-card-shadow-back:0 16px 32px -18px rgba(0,0,0,.48);width:min(100%,560px);margin:0 auto;user-select:none}
+:root[data-theme=dark] .mgn-moments{--mgn-card-bg:#1d2126;--mgn-card-bg-2:#171b20;--mgn-card-bg-3:#13161b;--mgn-card-border:rgba(241,244,246,.14);--mgn-card-ink:#f1f4f6;--mgn-card-pen:var(--mgn-pen-night,#b1adff);--mgn-card-tag-bg:rgba(177,173,255,.1);--mgn-card-tag-border:rgba(177,173,255,.26);--mgn-card-well:#111418;--mgn-card-shadow:0 26px 52px -20px rgba(0,0,0,.82),0 10px 22px -10px rgba(0,0,0,.62);--mgn-card-shadow-back:0 18px 34px -18px rgba(0,0,0,.7)}
+.mgn-moments-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding-inline:clamp(10px,2.2cqi,22px)}
+.mgn-moments-hint{display:inline-flex;align-items:center;gap:8px;font-family:var(--mgn-hand);font-size:clamp(1.0625rem,1.35cqi,1.3125rem);line-height:1.15;color:var(--mgn-pen-ink);transform:rotate(-1.5deg)}
+.mgn-moments-hint svg{width:22px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.88}
+.mgn-deck-stage{position:relative;padding:6px clamp(12px,2.6cqi,26px) 32px;touch-action:pan-y}
+.mgn-deck-stack{position:relative;width:100%}
+.mgn-deck-sizer{visibility:hidden;pointer-events:none;margin:0}
+.mgn-moment-card{margin:0;display:flex;flex-direction:column;padding:clamp(10px,1.5cqi,14px) clamp(10px,1.5cqi,14px) 0;border:1px solid var(--mgn-card-border);border-radius:12px;background:var(--mgn-card-bg);color:var(--mgn-card-ink);box-shadow:var(--mgn-card-shadow);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.mgn-deck-card{position:absolute;inset:0;transform-origin:50% 62%;will-change:transform,opacity;transition:transform 360ms cubic-bezier(.22,.88,.32,1),opacity 320ms cubic-bezier(.22,.88,.32,1),background-color 320ms ease,box-shadow 320ms ease}
+.mgn-deck-card[data-depth="1"]{background:var(--mgn-card-bg-2);box-shadow:var(--mgn-card-shadow-back)}
+.mgn-deck-card[data-depth="2"],.mgn-deck-card[data-depth="3"]{background:var(--mgn-card-bg-3);box-shadow:var(--mgn-card-shadow-back)}
+.mgn-deck-card[data-top="true"]{cursor:grab}
+.mgn-deck-card[data-dragging="true"]{cursor:grabbing;transition:none}
+.mgn-deck-card[data-passive="true"]{pointer-events:none}
+.mgn-deck-card[data-anim="leave"]{pointer-events:none;transition:none;animation:mgn-card-leave 340ms cubic-bezier(.22,.88,.32,1) forwards}
+.mgn-deck-card[data-anim="return"]{transition:none;animation:mgn-card-return 360ms cubic-bezier(.22,.88,.32,1) both}
+@keyframes mgn-card-leave{from{opacity:1;transform:translate3d(var(--leave-x,0px),var(--leave-y,0px),0) rotate(var(--leave-r,0deg))}to{opacity:0;transform:translate3d(calc(var(--leave-dir,-1) * 108%),-16px,0) rotate(calc(var(--leave-dir,-1) * 12deg))}}
+@keyframes mgn-card-return{from{opacity:var(--enter-o,0);transform:translate3d(var(--enter-x,-88%),var(--enter-y,-12px),0) rotate(var(--enter-r,-10deg)) scale(.97)}to{opacity:1;transform:translate3d(0,0,0) rotate(0deg) scale(1)}}
+.mgn-moment-photo{position:relative;width:100%;aspect-ratio:4/3;border-radius:7px;overflow:hidden;background:var(--mgn-card-well);border:1px solid color-mix(in oklab,var(--mgn-card-ink) 9%,transparent)}
+.mgn-moment-photo::before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(110deg,color-mix(in oklab,var(--mgn-card-ink) 6%,transparent) 25%,color-mix(in oklab,var(--mgn-card-ink) 13%,transparent) 50%,color-mix(in oklab,var(--mgn-card-ink) 6%,transparent) 75%);background-size:200% 100%;animation:mgn-shimmer 1.6s ease-in-out infinite;transition:opacity 240ms ease}
+.mgn-moment-photo[data-loaded="true"]::before{animation:none;opacity:0}
+.mgn-moment-photo img{z-index:1;object-fit:cover;pointer-events:none;-webkit-user-drag:none;transition:transform 520ms cubic-bezier(.2,.8,.2,1)}
+.mgn-moment-expand{position:absolute;top:10px;right:10px;z-index:3;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 11px;border-radius:999px;font-family:var(--mgn-body);font-size:.8125rem;font-weight:500;line-height:1.1;background:rgba(16,19,22,.74);color:#f1f4f6;border:1px solid rgba(241,244,246,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform 160ms cubic-bezier(.2,.8,.2,1),background-color 160ms ease,border-color 160ms ease}
+.mgn-moment-expand svg{width:14px;height:14px;flex:none}
+.mgn-moment-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;min-height:66px;padding:13px 4px 16px}
+.mgn-moment-caption{margin:0;font-family:var(--mgn-hand);font-size:clamp(1.125rem,1.45cqi,1.375rem);line-height:1.22;color:var(--mgn-card-ink);text-wrap:pretty}
+.mgn-moment-tag{flex:none;display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid var(--mgn-card-tag-border);background:var(--mgn-card-tag-bg);font-family:var(--mgn-body);font-size:.75rem;font-weight:500;line-height:1.2;color:var(--mgn-card-pen);white-space:nowrap}
+.mgn-moments-nav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-inline:clamp(10px,2.2cqi,22px)}
+.mgn-moments-dots{display:flex;align-items:center;gap:0;flex-wrap:wrap}
+.mgn-moments-dot{display:grid;place-items:center;min-width:28px;min-height:44px;padding:0 3px}
+.mgn-moments-dot span{display:block;width:8px;height:8px;border-radius:999px;background:color-mix(in oklab,var(--fg) 26%,transparent);transition:width .32s cubic-bezier(.2,.8,.2,1),background-color .25s}
+.mgn-moments-dot:hover span,.mgn-moments-dot:focus-visible span{background:color-mix(in oklab,var(--mgn-pen) 74%,transparent)}
+.mgn-moments-dot[aria-current="true"] span{width:24px;background:var(--mgn-pen)}
+.mgn-moments-controls{display:flex;align-items:center;gap:10px;margin-left:auto}
+.mgn-moments-count{font-variant-numeric:tabular-nums;font-size:.9375rem;color:var(--muted);margin-right:4px}
+.mgn-moments-btn{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--rule);border-radius:50%;background:color-mix(in oklab,var(--fg) 4%,transparent);color:var(--fg);transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,background-color .2s,color .2s}
+.mgn-moments-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mgn-moments-btn:hover,.mgn-moments-btn:focus-visible{transform:translateY(-2px);border-color:var(--mgn-pen);background:color-mix(in oklab,var(--mgn-pen) 14%,transparent);color:var(--mgn-pen-ink)}
+.mgn-moments-btn:active{transform:translateY(1px) scale(.96)}
+
 @media (hover:hover) and (pointer:fine){
   .mgn-preview-card:hover{transform:translateY(-2px);border-color:color-mix(in oklab,var(--fg) 32%,transparent);background:color-mix(in oklab,var(--fg) 7%,transparent);box-shadow:0 18px 24px -18px rgba(0,0,0,.45)}
   .mgn-preview-card:hover .mgn-preview-frame img{transform:scale(1.03)}
@@ -1044,6 +1109,9 @@ const CSS = `
   .mgn-project-action:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
   .mgn-app-lesson:hover,.mgn-app-option:hover{border-color:color-mix(in oklab,var(--fg) 30%,transparent);background:color-mix(in oklab,var(--fg) 8%,transparent)}
   .mgn-app-lesson:active,.mgn-app-option:active{transform:scale(.99);transition-duration:90ms}
+  .mgn-deck-card[data-top="true"]:not([data-dragging="true"]):hover .mgn-moment-photo img{transform:scale(1.025)}
+  .mgn-moment-expand:hover{transform:translateY(-1px);background:rgba(16,19,22,.9);border-color:rgba(241,244,246,.42)}
+  .mgn-moment-expand:active{transform:scale(.97)}
 }
 @container (max-width:960px){
   .mgn-project-entry{grid-template-columns:minmax(0,1fr);gap:24px}
@@ -1052,6 +1120,9 @@ const CSS = `
   .mgn-app-body{grid-template-columns:minmax(0,1fr)}
   .mgn-app-pane+.mgn-app-pane{border-left:0;border-top:1px solid var(--rule)}
   .mgn-project-previews{grid-template-columns:minmax(0,1fr);gap:16px}
+  .mgn-deck-stage{padding:4px 12px 26px}
+  .mgn-moments-top,.mgn-moments-nav{padding-inline:4px}
+  .mgn-moment-foot{flex-direction:column;align-items:flex-start;gap:8px;min-height:76px;padding:11px 2px 13px}
 }
 
 /* slide preview lightbox (portaled to body) */
@@ -1061,7 +1132,7 @@ const CSS = `
 .mgn-lightbox-title-wrap{display:flex;align-items:baseline;gap:10px;min-width:0}
 .mgn-lightbox-title{margin:0;font-size:1rem;font-weight:600;line-height:1.3;color:#f1f4f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mgn-lightbox-count{font-size:.8125rem;font-variant-numeric:tabular-nums;color:rgba(241,244,246,.68);flex:none}
-.mgn-lightbox-stage{position:relative;width:100%;aspect-ratio:16/9;max-height:min(70svh,640px);background:#0d0f12}
+.mgn-lightbox-stage{position:relative;width:100%;aspect-ratio:16/9;min-height:min(54svh,460px);max-height:min(72svh,660px);background:#0d0f12}
 .mgn-lightbox-stage img{object-fit:contain}
 .mgn-lightbox-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid rgba(241,244,246,.12)}
 .mgn-lightbox-nav{display:flex;align-items:center;gap:8px}
@@ -1291,12 +1362,12 @@ const CSS = `
   .mgn-c,.mgn-lc{overflow:visible}
   .mgn-deal{height:auto}
   .mgn-deal-stage{position:relative;height:auto;min-height:var(--mgn-h)}
-  .mgn-hint svg,.mgn-fact:hover svg,.mgn-note-swap,.mgn-testi-slide[data-dir],.mgn-sys-dot::after,.mgn-preview-frame::before{animation:none}
+  .mgn-hint svg,.mgn-fact:hover svg,.mgn-note-swap,.mgn-testi-slide[data-dir],.mgn-sys-dot::after,.mgn-preview-frame::before,.mgn-moment-photo::before,.mgn-deck-card[data-anim]{animation:none}
   .mgn-index,.mgn-index[data-open=true]{transition:none}
   .mgn-tl-card,.mgn-tl-chev,.mgn-tl-more,.mgn-tl-more-body{transition:none}
-  .mgn-portrait-img img,.mgn-testi-avatar-img img,.mgn-testi-dot span,.mgn-testi-btn,.mgn-foot-logo,.mgn-foot-link,.mgn-tool,.mgn-tech-card,.mgn-links a,.mgn-card>button,.mgn-qr,.mgn-preview-card,.mgn-preview-frame img,.mgn-preview-action svg,.mgn-project-action,.mgn-project-action svg,.mgn-app-lesson,.mgn-app-option,.mgn-lightbox-btn,.mgn-lightbox-link{transition:none}
+  .mgn-portrait-img img,.mgn-testi-avatar-img img,.mgn-testi-dot span,.mgn-testi-btn,.mgn-foot-logo,.mgn-foot-link,.mgn-tool,.mgn-tech-card,.mgn-links a,.mgn-card>button,.mgn-qr,.mgn-preview-card,.mgn-preview-frame img,.mgn-preview-action svg,.mgn-project-action,.mgn-project-action svg,.mgn-app-lesson,.mgn-app-option,.mgn-lightbox-btn,.mgn-lightbox-link,.mgn-deck-card,.mgn-moment-photo img,.mgn-moment-expand,.mgn-moments-dot span,.mgn-moments-btn{transition:none}
   .mgn-tech-card:hover,.mgn-tech-card:focus-visible,.mgn-tech-card[data-on=true],.mgn-links a:hover,.mgn-links a:focus-visible,.mgn-testi-btn:hover,.mgn-testi-btn:focus-visible,.mgn-testi-stage:hover .mgn-testi-avatar-img img,.mgn-foot-brand:hover .mgn-foot-logo,.mgn-foot-brand:focus-visible .mgn-foot-logo{transform:none}
-  .mgn-preview-card:hover,.mgn-preview-card:active,.mgn-preview-card:hover .mgn-preview-frame img,.mgn-preview-card:hover .mgn-preview-action svg,.mgn-project-action:hover,.mgn-project-action:active,.mgn-project-action:hover svg,.mgn-lightbox-btn:hover,.mgn-lightbox-link:hover{transform:none}
+  .mgn-preview-card:hover,.mgn-preview-card:active,.mgn-preview-card:hover .mgn-preview-frame img,.mgn-preview-card:hover .mgn-preview-action svg,.mgn-project-action:hover,.mgn-project-action:active,.mgn-project-action:hover svg,.mgn-lightbox-btn:hover,.mgn-lightbox-link:hover,.mgn-deck-card[data-top="true"]:hover .mgn-moment-photo img,.mgn-moment-expand:hover,.mgn-moments-btn:hover,.mgn-moments-btn:focus-visible{transform:none}
 }
 `
 
@@ -2589,10 +2660,521 @@ function PreviewLightbox({
   )
 }
 
+type MomentStackSlot = { x: number; y: number; r: number; s: number; o: number }
+const MOMENT_SLOTS: readonly MomentStackSlot[] = [
+  { x: 0, y: 0, r: 0, s: 1, o: 1 },
+  { x: 14, y: 8, r: 2.8, s: 0.962, o: 0.96 },
+  { x: -12, y: 15, r: -2.4, s: 0.924, o: 0.88 },
+  { x: 18, y: 22, r: 4.1, s: 0.888, o: 0.72 },
+]
+
+function lerpSlot(a: MomentStackSlot, b: MomentStackSlot, t: number): MomentStackSlot {
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    r: a.r + (b.r - a.r) * t,
+    s: a.s + (b.s - a.s) * t,
+    o: a.o + (b.o - a.o) * t,
+  }
+}
+
+function MomentsDeck({
+  moments,
+  label,
+  labels,
+  loadedSrcs,
+  onImageLoad,
+  onOpenLightbox,
+}: {
+  moments: MgnProjectMoment[]
+  label: string
+  labels: MgnLabels
+  loadedSrcs: Record<string, boolean>
+  onImageLoad: (src: string) => void
+  onOpenLightbox: (index: number, trigger: HTMLButtonElement | null, onSync: (idx: number) => void) => void
+}) {
+  const total = moments.length
+  const [active, setActive] = React.useState(0)
+  const [drag, setDrag] = React.useState({ dx: 0, dy: 0, active: false, width: 460 })
+  const [leaving, setLeaving] = React.useState<{ idx: number; dir: -1 | 1; x: number; y: number; r: number; seq: number } | null>(null)
+  const [returning, setReturning] = React.useState<{ idx: number; x: string; y: string; r: string; o: number; seq: number } | null>(null)
+  const stageRef = React.useRef<HTMLDivElement | null>(null)
+  const expandBtnRef = React.useRef<HTMLButtonElement | null>(null)
+  const seqRef = React.useRef(0)
+  const leaveTimerRef = React.useRef<number | null>(null)
+  const returnTimerRef = React.useRef<number | null>(null)
+  const pointerRef = React.useRef({
+    id: -1,
+    down: false,
+    axis: "none" as "none" | "x" | "y",
+    startX: 0,
+    startY: 0,
+    dx: 0,
+    dy: 0,
+    lastX: 0,
+    lastT: 0,
+    vx: 0,
+    width: 460,
+    moved: false,
+  })
+
+  const safeActive = total > 0 ? ((active % total) + total) % total : 0
+  const prevIdx = total > 1 ? (safeActive - 1 + total) % total : 0
+
+  React.useEffect(() => {
+    return () => {
+      if (leaveTimerRef.current) window.clearTimeout(leaveTimerRef.current)
+      if (returnTimerRef.current) window.clearTimeout(returnTimerRef.current)
+    }
+  }, [])
+
+  const clearTimers = React.useCallback(() => {
+    if (leaveTimerRef.current) {
+      window.clearTimeout(leaveTimerRef.current)
+      leaveTimerRef.current = null
+    }
+    if (returnTimerRef.current) {
+      window.clearTimeout(returnTimerRef.current)
+      returnTimerRef.current = null
+    }
+  }, [])
+
+  const syncIndex = React.useCallback((nextIdx: number) => {
+    if (total <= 0) return
+    clearTimers()
+    setLeaving(null)
+    setReturning(null)
+    setActive(((nextIdx % total) + total) % total)
+  }, [clearTimers, total])
+
+  const goNext = React.useCallback((fromX = 0, fromY = 0, dir: -1 | 1 = -1) => {
+    if (total < 2) return
+    const nextIdx = (safeActive + 1) % total
+    clearTimers()
+    setReturning(null)
+    if (reducedMotion()) {
+      setLeaving(null)
+      setActive(nextIdx)
+      return
+    }
+    const seq = ++seqRef.current
+    setLeaving({ idx: safeActive, dir, x: fromX, y: fromY, r: fromX * 0.042, seq })
+    setActive(nextIdx)
+    leaveTimerRef.current = window.setTimeout(() => {
+      setLeaving((cur) => (cur && cur.seq === seq ? null : cur))
+      leaveTimerRef.current = null
+    }, 360)
+  }, [clearTimers, safeActive, total])
+
+  const goPrev = React.useCallback((enter?: { x: string; y: string; r: string; o: number }) => {
+    if (total < 2) return
+    const targetIdx = (safeActive - 1 + total) % total
+    clearTimers()
+    setLeaving(null)
+    if (reducedMotion()) {
+      setReturning(null)
+      setActive(targetIdx)
+      return
+    }
+    const seq = ++seqRef.current
+    setReturning({
+      idx: targetIdx,
+      x: enter?.x ?? "-88%",
+      y: enter?.y ?? "-12px",
+      r: enter?.r ?? "-10deg",
+      o: enter?.o ?? 0,
+      seq,
+    })
+    setActive(targetIdx)
+    returnTimerRef.current = window.setTimeout(() => {
+      setReturning((cur) => (cur && cur.seq === seq ? null : cur))
+      returnTimerRef.current = null
+    }, 380)
+  }, [clearTimers, safeActive, total])
+
+  const goTo = React.useCallback((target: number) => {
+    if (total < 2 || target === safeActive) return
+    const forwardDist = (target - safeActive + total) % total
+    const backwardDist = (safeActive - target + total) % total
+    clearTimers()
+    if (reducedMotion()) {
+      setLeaving(null)
+      setReturning(null)
+      setActive(target)
+      return
+    }
+    const seq = ++seqRef.current
+    if (forwardDist <= backwardDist) {
+      setReturning(null)
+      setLeaving({ idx: safeActive, dir: -1, x: 0, y: 0, r: 0, seq })
+      setActive(target)
+      leaveTimerRef.current = window.setTimeout(() => {
+        setLeaving((cur) => (cur && cur.seq === seq ? null : cur))
+        leaveTimerRef.current = null
+      }, 360)
+    } else {
+      setLeaving(null)
+      setReturning({ idx: target, x: "-88%", y: "-12px", r: "-10deg", o: 0, seq })
+      setActive(target)
+      returnTimerRef.current = window.setTimeout(() => {
+        setReturning((cur) => (cur && cur.seq === seq ? null : cur))
+        returnTimerRef.current = null
+      }, 380)
+    }
+  }, [clearTimers, safeActive, total])
+
+  const onPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.button !== 0 && event.pointerType === "mouse") return
+    if ((event.target as HTMLElement).closest("button")) return
+    const width = stageRef.current?.offsetWidth || 460
+    const now = performance.now()
+    pointerRef.current = {
+      id: event.pointerId,
+      down: true,
+      axis: "none",
+      startX: event.clientX,
+      startY: event.clientY,
+      dx: 0,
+      dy: 0,
+      lastX: event.clientX,
+      lastT: now,
+      vx: 0,
+      width,
+      moved: false,
+    }
+  }
+
+  const onPointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    const p = pointerRef.current
+    if (!p.down || event.pointerId !== p.id || total < 2) return
+    const dx = event.clientX - p.startX
+    const dy = event.clientY - p.startY
+
+    if (p.axis === "none") {
+      const absX = Math.abs(dx)
+      const absY = Math.abs(dy)
+      if (absX < 7 && absY < 7) return
+      if (absY > absX * 1.15) {
+        p.axis = "y"
+        p.down = false
+        return
+      }
+      p.axis = "x"
+      p.moved = true
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId)
+      } catch {
+        // Ignore if capture is unsupported
+      }
+    }
+
+    if (p.axis !== "x") return
+    const now = performance.now()
+    const dt = Math.max(1, now - p.lastT)
+    p.vx = (event.clientX - p.lastX) / dt
+    p.lastX = event.clientX
+    p.lastT = now
+    p.dx = dx
+    p.dy = clamp(dy * 0.28, -42, 42)
+    setDrag({ dx: p.dx, dy: p.dy, active: true, width: p.width })
+  }
+
+  const finishPointer = (event: React.PointerEvent<HTMLElement>, cancelled: boolean) => {
+    const p = pointerRef.current
+    if (!p.down || event.pointerId !== p.id) return
+    p.down = false
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId)
+      } catch {
+        // Ignore
+      }
+    }
+
+    const wasHorizontal = p.axis === "x"
+    const dx = p.dx
+    const dy = p.dy
+    const vx = p.vx
+    const width = p.width
+    const moved = p.moved
+    p.axis = "none"
+    p.dx = 0
+    p.dy = 0
+
+    if (wasHorizontal) {
+      setDrag({ dx: 0, dy: 0, active: false, width })
+      if (!cancelled && total > 1) {
+        const threshold = Math.min(82, width * 0.16)
+        if (dx < -threshold || (dx < -24 && vx < -0.32)) {
+          goNext(dx, dy, -1)
+          return
+        }
+        if (dx > threshold || (dx > 24 && vx > 0.32)) {
+          const pull = clamp(dx / Math.max(160, width * 0.42), 0, 1)
+          const startX = -width * 0.88 + dx * 0.92
+          const startY = -12 * (1 - pull)
+          const startR = -10 * (1 - pull)
+          goPrev({
+            x: `${Math.round(startX)}px`,
+            y: `${Math.round(startY)}px`,
+            r: `${startR.toFixed(1)}deg`,
+            o: clamp(pull * 1.35, 0.2, 1),
+          })
+          return
+        }
+      }
+      return
+    }
+
+    if (!cancelled && !moved) {
+      onOpenLightbox(safeActive, expandBtnRef.current, syncIndex)
+    }
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (total < 2) return
+    if (event.key === "ArrowRight") {
+      event.preventDefault()
+      goNext()
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault()
+      goPrev()
+    }
+  }
+
+  if (total === 0) return null
+
+  const maxVisibleDepth = Math.min(MOMENT_SLOTS.length - 1, total - 1)
+  const leftProgress = drag.active && drag.dx < 0 ? clamp(Math.abs(drag.dx) / Math.max(140, drag.width * 0.36), 0, 1) : 0
+  const rightProgress = drag.active && drag.dx > 0 ? clamp(drag.dx / Math.max(160, drag.width * 0.42), 0, 1) : 0
+
+  // Collect cards to render: visible stack (0..maxVisibleDepth), plus optional leaving or dragging-in prev card
+  const renderIndices = new Set<number>()
+  for (let d = 0; d <= maxVisibleDepth; d++) {
+    renderIndices.add((safeActive + d) % total)
+  }
+  if (total > 1) renderIndices.add(prevIdx)
+  if (leaving) renderIndices.add(leaving.idx)
+  if (returning) renderIndices.add(returning.idx)
+
+  const currentMoment = moments[safeActive]
+  const sizerMoment = moments.reduce((longest, item) => (item.caption.length > longest.caption.length ? item : longest), moments[0])
+
+  return (
+    <div
+      className="mgn-moments"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label={label}
+      onKeyDown={handleKeyDown}
+    >
+      {total > 1 && (
+        <div className="mgn-moments-top">
+          <span className="mgn-moments-hint" aria-hidden="true">
+            <svg viewBox="0 0 24 16">
+              <path d="M5 8h14M15 4l4 4-4 4M9 4 5 8l4 4" />
+            </svg>
+            <span>{labels.momentsHint}</span>
+          </span>
+        </div>
+      )}
+
+      <div className="mgn-deck-stage" ref={stageRef}>
+        <div className="mgn-deck-stack">
+          {/* Flow sizer keeps exact Polaroid proportions without layout shift */}
+          <figure className="mgn-moment-card mgn-deck-sizer" aria-hidden="true">
+            <div className="mgn-moment-photo" />
+            <figcaption className="mgn-moment-foot">
+              <p className="mgn-moment-caption">{sizerMoment.caption}</p>
+              {sizerMoment.tag && <span className="mgn-moment-tag">{sizerMoment.tag}</span>}
+            </figcaption>
+          </figure>
+
+          {Array.from(renderIndices).map((idx) => {
+            const item = moments[idx]
+            const offset = (idx - safeActive + total) % total
+            const isLeaving = leaving?.idx === idx
+            const isReturning = returning?.idx === idx
+            const isIncomingDrag = drag.active && drag.dx > 0 && idx === prevIdx && idx !== safeActive && !isLeaving
+            const isTop = offset === 0 && !isLeaving
+            const isVisibleBack = offset > 0 && offset <= maxVisibleDepth && !isLeaving && !isIncomingDrag
+
+            // Keep prevIdx pre-mounted & hidden when idle so pulling it from the left is instant
+            const isHiddenPreload = !isTop && !isVisibleBack && !isLeaving && !isIncomingDrag
+
+            let zIndex = 1
+            let anim: "leave" | "return" | undefined
+            const cardStyle: React.CSSProperties & Record<string, string | number> = {}
+
+            if (isLeaving && leaving) {
+              zIndex = 7
+              anim = "leave"
+              cardStyle["--leave-x"] = `${Math.round(leaving.x)}px`
+              cardStyle["--leave-y"] = `${Math.round(leaving.y)}px`
+              cardStyle["--leave-r"] = `${leaving.r.toFixed(1)}deg`
+              cardStyle["--leave-dir"] = leaving.dir
+            } else if (isIncomingDrag) {
+              zIndex = 6
+              const x = -drag.width * 0.88 + drag.dx * 0.92
+              const y = -12 * (1 - rightProgress)
+              const r = -10 * (1 - rightProgress)
+              cardStyle.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${r.toFixed(2)}deg) scale(${(0.97 + 0.03 * rightProgress).toFixed(3)})`
+              cardStyle.opacity = clamp(rightProgress * 1.35, 0, 1)
+            } else if (isTop) {
+              zIndex = 4
+              if (isReturning && returning) {
+                anim = "return"
+                cardStyle["--enter-x"] = returning.x
+                cardStyle["--enter-y"] = returning.y
+                cardStyle["--enter-r"] = returning.r
+                cardStyle["--enter-o"] = returning.o
+              } else if (drag.active && drag.dx < 0) {
+                cardStyle.transform = `translate3d(${drag.dx.toFixed(1)}px, ${drag.dy.toFixed(1)}px, 0) rotate(${(drag.dx * 0.042).toFixed(2)}deg)`
+                cardStyle.opacity = 1
+              } else if (drag.active && drag.dx > 0) {
+                const slot = lerpSlot(MOMENT_SLOTS[0], MOMENT_SLOTS[1], rightProgress)
+                cardStyle.transform = `translate3d(${slot.x.toFixed(1)}px, ${slot.y.toFixed(1)}px, 0) rotate(${slot.r.toFixed(2)}deg) scale(${slot.s.toFixed(3)})`
+                cardStyle.opacity = slot.o
+              } else {
+                cardStyle.transform = "translate3d(0px, 0px, 0) rotate(0deg) scale(1)"
+                cardStyle.opacity = 1
+              }
+            } else if (isVisibleBack) {
+              zIndex = Math.max(1, 4 - offset)
+              const baseSlot = MOMENT_SLOTS[Math.min(offset, MOMENT_SLOTS.length - 1)]
+              let slot = baseSlot
+              if (leftProgress > 0) {
+                const targetSlot = MOMENT_SLOTS[Math.max(0, offset - 1)]
+                slot = lerpSlot(baseSlot, targetSlot, leftProgress)
+              } else if (rightProgress > 0) {
+                const nextSlot = MOMENT_SLOTS[Math.min(MOMENT_SLOTS.length - 1, offset + 1)]
+                slot = lerpSlot(baseSlot, nextSlot, rightProgress)
+              }
+              cardStyle.transform = `translate3d(${slot.x.toFixed(1)}px, ${slot.y.toFixed(1)}px, 0) rotate(${slot.r.toFixed(2)}deg) scale(${slot.s.toFixed(3)})`
+              cardStyle.opacity = slot.o
+            } else {
+              zIndex = idx === prevIdx ? 5 : 0
+              cardStyle.transform = idx === prevIdx
+                ? "translate3d(-88%, -12px, 0) rotate(-10deg) scale(0.97)"
+                : `translate3d(${MOMENT_SLOTS[MOMENT_SLOTS.length - 1].x}px, ${MOMENT_SLOTS[MOMENT_SLOTS.length - 1].y}px, 0) rotate(${MOMENT_SLOTS[MOMENT_SLOTS.length - 1].r}deg) scale(${MOMENT_SLOTS[MOMENT_SLOTS.length - 1].s})`
+              cardStyle.opacity = 0
+            }
+
+            cardStyle.zIndex = zIndex
+            const depthAttr = isTop ? "0" : isVisibleBack ? String(offset) : "3"
+            const eager = offset <= 1 || idx === prevIdx
+
+            return (
+              <figure
+                key={item.src}
+                className="mgn-moment-card mgn-deck-card"
+                data-top={isTop ? "true" : undefined}
+                data-depth={depthAttr}
+                data-dragging={drag.active && (isTop || isIncomingDrag || isVisibleBack) ? "true" : undefined}
+                data-passive={!isTop || isHiddenPreload ? "true" : undefined}
+                data-anim={anim}
+                style={cardStyle}
+                aria-hidden={!isTop}
+                onPointerDown={isTop ? onPointerDown : undefined}
+                onPointerMove={isTop ? onPointerMove : undefined}
+                onPointerUp={isTop ? (event) => finishPointer(event, false) : undefined}
+                onPointerCancel={isTop ? (event) => finishPointer(event, true) : undefined}
+              >
+                <div className="mgn-moment-photo" data-loaded={loadedSrcs[item.src] ? "true" : undefined}>
+                  <Image
+                    src={item.src}
+                    alt={item.alt}
+                    fill
+                    sizes="(max-width: 640px) 92vw, (max-width: 960px) 78vw, 560px"
+                    loading={eager ? "eager" : "lazy"}
+                    draggable={false}
+                    style={item.position ? { objectPosition: item.position } : undefined}
+                    onLoad={() => onImageLoad(item.src)}
+                  />
+                  {isTop && (
+                    <button
+                      ref={expandBtnRef}
+                      type="button"
+                      className="mgn-moment-expand"
+                      aria-label={`${labels.viewPreview}: ${item.caption}`}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        onOpenLightbox(idx, event.currentTarget, syncIndex)
+                      }}
+                    >
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M10 2.5h3.5V6M6 13.5H2.5V10M13.5 2.5 9.2 6.8M2.5 13.5l4.3-4.3" />
+                      </svg>
+                      <span>{labels.expandMoment}</span>
+                    </button>
+                  )}
+                </div>
+                <figcaption className="mgn-moment-foot">
+                  <p className="mgn-moment-caption">{item.caption}</p>
+                  {item.tag && <span className="mgn-moment-tag">{item.tag}</span>}
+                </figcaption>
+              </figure>
+            )
+          })}
+        </div>
+      </div>
+
+      {total > 1 && (
+        <div className="mgn-moments-nav">
+          <div className="mgn-moments-dots" role="group" aria-label={label}>
+            {moments.map((item, idx) => (
+              <button
+                key={item.src}
+                type="button"
+                className="mgn-moments-dot"
+                aria-label={labels.goToMoment(idx + 1)}
+                aria-current={idx === safeActive ? "true" : undefined}
+                onClick={() => goTo(idx)}
+              >
+                <span aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          <div className="mgn-moments-controls">
+            <span className="mgn-moments-count" aria-live="polite" aria-atomic="true">
+              {pad2(safeActive + 1)} / {pad2(total)}
+            </span>
+            <button
+              type="button"
+              className="mgn-moments-btn"
+              aria-label={labels.prevMoment}
+              onClick={() => goPrev()}
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 5 7.5 10l5 5" /></svg>
+            </button>
+            <button
+              type="button"
+              className="mgn-moments-btn"
+              aria-label={labels.nextMoment}
+              onClick={() => goNext()}
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 12.5 10l-5 5" /></svg>
+            </button>
+          </div>
+        </div>
+      )}
+      <span className="sr-only" aria-live="polite">{currentMoment.caption}</span>
+    </div>
+  )
+}
+
 function ProjectList({ info, projects, note, labels }: { info: SheetInfo; projects: MgnProject[]; note?: string; labels: MgnLabels }) {
-  const [lightbox, setLightbox] = React.useState<{ items: MgnProjectPreview[]; index: number } | null>(null)
+  const [lightbox, setLightbox] = React.useState<{
+    items: MgnProjectPreview[]
+    index: number
+    onSync?: (idx: number) => void
+  } | null>(null)
   const [loadedSrcs, setLoadedSrcs] = React.useState<Record<string, boolean>>({})
   const triggerRef = React.useRef<HTMLButtonElement | null>(null)
+
+  const markLoaded = React.useCallback((src: string) => {
+    setLoadedSrcs((prev) => (prev[src] ? prev : { ...prev, [src]: true }))
+  }, [])
 
   const closeLightbox = React.useCallback(() => {
     setLightbox(null)
@@ -2609,8 +3191,9 @@ function ProjectList({ info, projects, note, labels }: { info: SheetInfo; projec
         <div className="mgn-project-entries">
           {projects.map((project, i) => {
             const hasPreviews = Boolean(project.previews && project.previews.length > 0)
+            const hasMoments = Boolean(project.moments && project.moments.length > 0)
             const hasApp = Boolean(project.appPreview)
-            const hasMedia = hasPreviews || hasApp
+            const hasMedia = hasPreviews || hasMoments || hasApp
 
             return (
               <article className="mgn-project-entry" data-media={hasMedia} key={project.name}>
@@ -2657,7 +3240,7 @@ function ProjectList({ info, projects, note, labels }: { info: SheetInfo; projec
                                     alt={item.alt}
                                     fill
                                     sizes="(max-width: 640px) 92vw, (max-width: 960px) 46vw, 480px"
-                                    onLoad={() => setLoadedSrcs((prev) => (prev[item.src] ? prev : { ...prev, [item.src]: true }))}
+                                    onLoad={() => markLoaded(item.src)}
                                   />
                                 )}
                                 {item.badge && (
@@ -2710,6 +3293,27 @@ function ProjectList({ info, projects, note, labels }: { info: SheetInfo; projec
                         })}
                       </ul>
                     )}
+                    {project.moments && project.moments.length > 0 && (
+                      <MomentsDeck
+                        moments={project.moments}
+                        label={project.name}
+                        labels={labels}
+                        loadedSrcs={loadedSrcs}
+                        onImageLoad={markLoaded}
+                        onOpenLightbox={(idx, trigger, onSync) => {
+                          triggerRef.current = trigger
+                          setLightbox({
+                            items: project.moments!.map((m) => ({
+                              title: m.tag ? `${m.caption} · ${m.tag}` : m.caption,
+                              src: m.src,
+                              alt: m.alt,
+                            })),
+                            index: idx,
+                            onSync,
+                          })
+                        }}
+                      />
+                    )}
                   </div>
                 )}
               </article>
@@ -2722,7 +3326,13 @@ function ProjectList({ info, projects, note, labels }: { info: SheetInfo; projec
           items={lightbox.items}
           index={lightbox.index}
           labels={labels}
-          onSelect={(nextIndex) => setLightbox((prev) => (prev ? { ...prev, index: nextIndex } : null))}
+          onSelect={(nextIndex) =>
+            setLightbox((prev) => {
+              if (!prev) return null
+              prev.onSync?.(nextIndex)
+              return { ...prev, index: nextIndex }
+            })
+          }
           onClose={closeLightbox}
         />
       )}
@@ -3454,7 +4064,7 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
     }
     else push(s, s, labels.sections[s], "paper")
   }
-  const previewCounts = projectsLayout === "list" ? projects.map((project) => project.previews?.length ?? 0).join(",") : ""
+  const previewCounts = projectsLayout === "list" ? projects.map((project) => (project.previews?.length ?? 0) + (project.moments?.length ?? 0)).join(",") : ""
   const techCounts = techGroups ? techGroups.map((g) => g.items.length).join(",") : ""
   const animKey = sheets.map((s) => s.info.id + s.info.tone).join("|") + "|" + traits.length + "|" + testimonials.length + "|" + facts.length + "|" + Number(projects.length > 0) + "|" + projectsLayout + "|" + previewCounts + "|" + techCounts
 

@@ -26,7 +26,7 @@ const pangolin = Pangolin({
 export const metadata: Metadata = {
   title: "Dương Tấn Nam · dnam2810",
   description:
-    "Tôi là Dương Tấn Nam, giáo viên Tin học ở Dương Hòa, Hà Nội. Tôi chia sẻ hành trình từ lập trình đến giảng dạy và những sản phẩm, học liệu tôi thực hiện.",
+    "Dương Tấn Nam: sáu năm viết code, giờ dạy Tin học THCS ở Dương Hòa, Hà Nội. Đây là nơi tôi để lại những thứ mình làm cho lớp học.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -217,7 +217,7 @@ export default function GamePlayer({
           <Link
             href="/#projects"
             className="gp-back-link"
-            aria-label="Quay lại mục Sản phẩm và học liệu"
+            aria-label="Quay lại mục Giảng dạy"
             onClick={stopIframeMedia}
           >
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
