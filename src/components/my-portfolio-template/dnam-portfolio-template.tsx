@@ -3370,13 +3370,10 @@ function ProjectList({ info, projects, note, labels }: { info: SheetInfo; projec
           items={lightbox.items}
           index={lightbox.index}
           labels={labels}
-          onSelect={(nextIndex) =>
-            setLightbox((prev) => {
-              if (!prev) return null
-              prev.onSync?.(nextIndex)
-              return { ...prev, index: nextIndex }
-            })
-          }
+          onSelect={(nextIndex) => {
+            lightbox.onSync?.(nextIndex)
+            setLightbox((prev) => (prev ? { ...prev, index: nextIndex } : null))
+          }}
           onClose={closeLightbox}
         />
       )}
