@@ -3561,12 +3561,16 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
         }
       }
 
+      // On restored scroll, `once` can remove a timeline trigger during GSAP's
+      // nested refresh. Play on entry and let the matchMedia context remove it.
+      const playOnEnter = "play none none none"
+
       // headings: characters rise, the underline goes from nervous to sure
       q(".mgn-hd").forEach((hd) => {
         const chars = hd.querySelectorAll(".mgn-c")
         play(
           gsap.timeline({
-            scrollTrigger: { trigger: hd, start: "top 88%", once: true },
+            scrollTrigger: { trigger: hd, start: "top 88%", toggleActions: playOnEnter },
             onComplete: () => {
               gsap.set(chars, { overflow: "visible" })
             },
@@ -3591,7 +3595,7 @@ export default function MarginaliaPortfolioTemplate(props: MarginaliaPortfolioTe
         const writes = own(".mgn-write")
         const lines = own(".mgn-write-v")
         const strokes = own(".mgn-draw")
-        const tl = gsap.timeline({ scrollTrigger: { trigger: g, start: "top 84%", once: true } })
+        const tl = gsap.timeline({ scrollTrigger: { trigger: g, start: "top 84%", toggleActions: playOnEnter } })
         play(tl, lines, { clipPath: "inset(-10% -6% 100% -6%)" }, { clipPath: "inset(-10% -6% -10% -6%)", duration: 1.5, ease: "power1.inOut", stagger: 0.55 }, 0)
         play(tl, writes, { clipPath: W0 }, { clipPath: W1, duration: 0.95, ease: "power1.inOut", stagger: 0.16 }, lines.length ? ">-0.3" : 0)
         play(tl, strokes, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: "power2.inOut", stagger: 0.1 }, lines.length ? ">-0.4" : 0.2)
