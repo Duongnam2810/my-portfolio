@@ -271,7 +271,7 @@ export default function Demo({
       facts={[
         { doodle: "camera", text: "Cày phim" },
         { doodle: "headphones", text: "Đeo tai nghe, bật nhạc" },
-        { doodle: "dumbbell", text: "tập gym tại nhà" },
+        { doodle: "dumbbell", text: "tập gym" },
         { doodle: "basketball", text: "Ném vài quả bóng rổ" },
         { doodle: "soccer", text: "Đá bóng với anh em" },
         { doodle: "pencil", text: "Code dự án riêng" },

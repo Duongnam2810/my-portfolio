@@ -1126,21 +1126,43 @@ const CSS = `
 }
 
 /* slide preview lightbox (portaled to body) */
-.mgn-lightbox{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:clamp(16px,3vw,36px);background:rgba(12,14,18,.86);color:#f1f4f6;font-family:var(--font-geist-sans),'Segoe UI',sans-serif}
-.mgn-lightbox-dialog{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(100%,1120px);max-height:100%;border:1px solid rgba(241,244,246,.16);border-radius:14px;overflow:hidden;background:#16191e}
-.mgn-lightbox-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 16px;border-bottom:1px solid rgba(241,244,246,.12)}
-.mgn-lightbox-title-wrap{display:flex;align-items:baseline;gap:10px;min-width:0}
-.mgn-lightbox-title{margin:0;font-size:1rem;font-weight:600;line-height:1.3;color:#f1f4f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mgn-lightbox{--mgn-focus-ring:#93c5fd;position:fixed;inset:0;z-index:200;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;width:100%;height:100dvh;max-height:100dvh;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:rgba(12,14,18,.88);color:#f1f4f6;font-family:var(--font-geist-sans),'Segoe UI',sans-serif;overscroll-behavior:contain;box-sizing:border-box}
+.mgn-lightbox *,.mgn-lightbox *::before,.mgn-lightbox *::after{box-sizing:border-box}
+.mgn-lightbox-dialog{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(100%,1120px);max-width:100%;min-width:0;max-height:min(92dvh,860px);border:1px solid rgba(241,244,246,.16);border-radius:14px;overflow:hidden;background:#16191e}
+.mgn-lightbox-head{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0;padding:12px 16px;border-bottom:1px solid rgba(241,244,246,.12)}
+.mgn-lightbox-title-wrap{display:flex;align-items:baseline;gap:10px;min-width:0;flex:1}
+.mgn-lightbox-title{margin:0;min-width:0;font-size:1rem;font-weight:600;line-height:1.35;color:#f1f4f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mgn-lightbox-count{font-size:.8125rem;font-variant-numeric:tabular-nums;color:rgba(241,244,246,.68);flex:none}
-.mgn-lightbox-stage{position:relative;width:100%;aspect-ratio:16/9;min-height:min(54svh,460px);max-height:min(72svh,660px);background:#0d0f12}
-.mgn-lightbox-stage img{object-fit:contain}
-.mgn-lightbox-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid rgba(241,244,246,.12)}
-.mgn-lightbox-nav{display:flex;align-items:center;gap:8px}
-.mgn-lightbox-btn,.mgn-lightbox-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid rgba(241,244,246,.22);border-radius:8px;background:rgba(241,244,246,.04);color:#f1f4f6;font-size:.875rem;font-weight:500;text-decoration:none;cursor:pointer;transition:transform 150ms cubic-bezier(.2,.8,.2,1),background-color 150ms cubic-bezier(.2,.8,.2,1),border-color 150ms cubic-bezier(.2,.8,.2,1)}
+.mgn-lightbox-stage{position:relative;width:100%;height:min(70dvh,640px);min-height:0;background:#0d0f12;touch-action:pan-y;user-select:none}
+.mgn-lightbox-stage img{object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+.mgn-lightbox-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-width:0;padding:10px 16px;border-top:1px solid rgba(241,244,246,.12)}
+.mgn-lightbox-nav{display:flex;align-items:center;gap:8px;min-width:0}
+.mgn-lightbox-btn,.mgn-lightbox-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:44px;padding:0 14px;border:1px solid rgba(241,244,246,.22);border-radius:8px;background:rgba(241,244,246,.04);color:#f1f4f6;font-size:.875rem;font-weight:500;text-decoration:none;white-space:nowrap;cursor:pointer;touch-action:manipulation;transition:transform 150ms cubic-bezier(.2,.8,.2,1),background-color 150ms cubic-bezier(.2,.8,.2,1),border-color 150ms cubic-bezier(.2,.8,.2,1)}
 .mgn-lightbox-btn:focus-visible,.mgn-lightbox-link:focus-visible{outline:2px solid var(--mgn-focus-ring);outline-offset:2px}
 @media (hover:hover) and (pointer:fine){
   .mgn-lightbox-btn:hover,.mgn-lightbox-link:hover{transform:translateY(-1px);background:rgba(241,244,246,.12);border-color:rgba(241,244,246,.38)}
   .mgn-lightbox-btn:active,.mgn-lightbox-link:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
+}
+@media (max-width:640px){
+  .mgn-lightbox{padding:0;background:#0d0f12}
+  .mgn-lightbox-dialog{width:100%;height:100%;max-height:100%;border:0;border-radius:0;background:#12151a}
+  .mgn-lightbox-head{padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left));gap:10px}
+  .mgn-lightbox-title-wrap{flex-direction:column;align-items:flex-start;gap:2px}
+  .mgn-lightbox-title{font-size:.9375rem;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .mgn-lightbox-stage{height:100%;min-height:0}
+  .mgn-lightbox-foot{flex-direction:column;align-items:stretch;gap:8px;padding:10px max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .mgn-lightbox-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .mgn-lightbox-nav .mgn-lightbox-btn{width:100%;padding:0 10px}
+  .mgn-lightbox-link{width:100%}
+}
+@media (max-height:520px) and (orientation:landscape){
+  .mgn-lightbox{padding:0;background:#0d0f12}
+  .mgn-lightbox-dialog{width:100%;height:100%;max-height:100%;border:0;border-radius:0}
+  .mgn-lightbox-head{padding:8px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left))}
+  .mgn-lightbox-stage{height:100%;min-height:0}
+  .mgn-lightbox-foot{flex-direction:row;align-items:center;padding:8px max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .mgn-lightbox-nav{display:flex;width:auto}
+  .mgn-lightbox-link{width:auto}
 }
 .mgn-row{position:relative;flex:1;display:flex;justify-content:center;align-items:center;gap:clamp(14px,2.4cqi,40px);flex-wrap:nowrap;min-height:0}
 .mgn-card{position:relative;flex:none;width:clamp(78px,14.2cqi,210px);display:flex;flex-direction:column;align-items:center;will-change:transform}
@@ -2554,6 +2576,7 @@ function PreviewLightbox({
   onClose: () => void
 }) {
   const closeRef = React.useRef<HTMLButtonElement>(null)
+  const swipeRef = React.useRef<{ x: number; y: number; id: number } | null>(null)
   const titleId = React.useId()
   const item = items[index]
 
@@ -2624,8 +2647,29 @@ function PreviewLightbox({
             {labels.close}
           </button>
         </div>
-        <div className="mgn-lightbox-stage">
-          <Image src={item.src} alt={item.alt} fill sizes="92vw" loading="eager" />
+        <div
+          className="mgn-lightbox-stage"
+          onPointerDown={(event) => {
+            if (items.length < 2) return
+            if (event.pointerType === "mouse" && event.button !== 0) return
+            swipeRef.current = { x: event.clientX, y: event.clientY, id: event.pointerId }
+          }}
+          onPointerUp={(event) => {
+            const start = swipeRef.current
+            swipeRef.current = null
+            if (!start || start.id !== event.pointerId || items.length < 2) return
+            const dx = event.clientX - start.x
+            const dy = event.clientY - start.y
+            if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+              if (dx < 0) onSelect((index + 1) % items.length)
+              else onSelect((index - 1 + items.length) % items.length)
+            }
+          }}
+          onPointerCancel={() => {
+            swipeRef.current = null
+          }}
+        >
+          <Image src={item.src} alt={item.alt} fill sizes="100vw" loading="eager" />
         </div>
         <div className="mgn-lightbox-foot">
           <div className="mgn-lightbox-nav">
@@ -2650,7 +2694,7 @@ function PreviewLightbox({
               </>
             )}
           </div>
-          <a className="mgn-lightbox-link" href={item.src} target="_blank" rel="noreferrer">
+          <a className="mgn-lightbox-link" href={encodeURI(item.src)} target="_blank" rel="noreferrer">
             {labels.openOriginal}
           </a>
         </div>
