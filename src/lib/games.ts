@@ -67,7 +67,7 @@ function mapRowToGame(row: PowerPointGameRow): PowerPointGame {
 
 export async function getPowerPointGames(): Promise<PowerPointGame[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("days");
   cacheTag(GAMES_CACHE_TAG);
 
   const supabase = createSupabasePublicClient();
@@ -97,7 +97,7 @@ export async function getPowerPointGames(): Promise<PowerPointGame[]> {
 
 export async function getPowerPointGameBySlug(slug: string): Promise<PowerPointGame | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("days");
   cacheTag(GAMES_CACHE_TAG, `powerpoint-game:${slug}`);
 
   if (!isValidSlug(slug)) {

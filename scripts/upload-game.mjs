@@ -11,12 +11,18 @@
  *   npm run upload:game -- --slug nhay-theo-nhip-beat --title "Nhảy theo nhịp beat" --sort-order 5
  */
 
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import AdmZip from "adm-zip";
 import { createClient } from "@supabase/supabase-js";
+import ffmpegPath from "ffmpeg-static";
+import sharp from "sharp";
 import ws from "ws";
+
+const execFileAsync = promisify(execFile);
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -60,6 +66,32 @@ const COVER_EXTENSIONS = new Set([".webp", ".png", ".jpg", ".jpeg", ".avif"]);
 const MANIFEST_FILENAME = "thongtin.json";
 const COVERS_FOLDER = "covers";
 const RECOMMENDED_COVER_MAX_BYTES = 500 * 1024;
+
+const OPTIMIZABLE_IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const OPTIMIZABLE_AUDIO_EXTS = new Set([".mp3", ".m4a", ".ogg", ".wav"]);
+const OPTIMIZABLE_VIDEO_EXTS = new Set([".mp4", ".mov", ".webm"]);
+
+const OPTIMIZE_CONFIG = {
+  // Balanced preset: sharp on classroom screens, fast on mobile
+  maxGameImageEdge: 1600,
+  maxCoverEdge: 1280,
+  pngQuality: 80,
+  jpegQuality: 80,
+  webpQuality: 82,
+  coverWebpQuality: 82,
+  audioBitrate: "128k",
+  audioSampleRate: 44100,
+  minAudioOptimizeBytes: 16 * 1024,
+  videoMaxWidth: 1280,
+  videoMaxHeight: 720,
+  videoCrf: 26,
+  videoWebmCrf: 32,
+  videoAudioBitrate: "128k",
+  videoWebmAudioBitrate: "96k",
+  imageConcurrency: Math.min(4, Math.max(1, os.cpus().length)),
+  mediaConcurrency: 2,
+  ffmpegTimeoutMs: 5 * 60 * 1000,
+};
 
 const IGNORED_NAMES = new Set([".DS_Store", "Thumbs.db", "desktop.ini", "__MACOSX"]);
 const SAFE_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -110,6 +142,7 @@ function parseArgs(argv) {
     sortOrder: null,
     keep: 2,
     concurrency: 6,
+    optimize: true,
     dryRun: false,
     revalidate: true,
     help: false,
@@ -121,6 +154,8 @@ function parseArgs(argv) {
       args.help = true;
     } else if (token === "--dry-run") {
       args.dryRun = true;
+    } else if (token === "--no-optimize") {
+      args.optimize = false;
     } else if (token === "--no-revalidate") {
       args.revalidate = false;
     } else if (token.startsWith("--")) {
@@ -215,7 +250,8 @@ Options:
   --version <id>          Custom version folder name (default: v<unix-timestamp>, cannot be "covers")
   --keep <n>              Keep N latest versions and N latest covers in Storage (default: 2, 0 = keep all)
   --concurrency <n>       Parallel file uploads (default: 6)
-  --dry-run               Inspect detected files, cover, and metadata without uploading
+  --no-optimize           Skip automatic image/audio/video compression and cover WebP conversion
+  --dry-run               Run optimization into a temp folder and report savings without uploading
   --no-revalidate         Skip calling POST /api/revalidate-games after upload
   -h, --help              Show this help message
 `);
@@ -230,6 +266,439 @@ function formatBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatSavingsPct(beforeBytes, afterBytes) {
+  if (beforeBytes <= 0 || afterBytes >= beforeBytes) return "0.0%";
+  const pct = ((beforeBytes - afterBytes) / beforeBytes) * 100;
+  return `-${pct.toFixed(1)}%`;
+}
+
+function classifyOptimizableAsset(relativePath) {
+  const ext = path.extname(relativePath).toLowerCase();
+  if (OPTIMIZABLE_IMAGE_EXTS.has(ext)) return "image";
+  if (OPTIMIZABLE_AUDIO_EXTS.has(ext)) return "audio";
+  if (OPTIMIZABLE_VIDEO_EXTS.has(ext)) return "video";
+  return null;
+}
+
+async function runFfmpeg(args) {
+  if (!ffmpegPath) {
+    throw new Error("ffmpeg-static binary path is unavailable on this platform.");
+  }
+
+  try {
+    await execFileAsync(ffmpegPath, ["-y", "-nostdin", "-hide_banner", "-loglevel", "error", ...args], {
+      timeout: OPTIMIZE_CONFIG.ffmpegTimeoutMs,
+      windowsHide: true,
+      maxBuffer: 10 * 1024 * 1024,
+    });
+  } catch (error) {
+    const stderr = typeof error?.stderr === "string" ? error.stderr.trim() : "";
+    const detail = stderr || error?.message || String(error);
+    throw new Error(detail.split(/\r?\n/)[0]);
+  }
+}
+
+async function optimizeGameImage(file, outputPath) {
+  const ext = path.extname(file.relativePath).toLowerCase();
+  const isWebp = ext === ".webp";
+  const inputOptions = isWebp ? { animated: true } : undefined;
+  const metadata = await sharp(file.fullPath, inputOptions).metadata();
+
+  const needsResize =
+    (metadata.width || 0) > OPTIMIZE_CONFIG.maxGameImageEdge ||
+    (metadata.height || 0) > OPTIMIZE_CONFIG.maxGameImageEdge;
+
+  const buildPipeline = () => {
+    let pipeline = sharp(file.fullPath, inputOptions);
+    if (!isWebp || (metadata.pages ?? 1) <= 1) {
+      pipeline = pipeline.rotate();
+    }
+    if (needsResize) {
+      pipeline = pipeline.resize({
+        width: OPTIMIZE_CONFIG.maxGameImageEdge,
+        height: OPTIMIZE_CONFIG.maxGameImageEdge,
+        fit: "inside",
+        withoutEnlargement: true,
+      });
+    }
+    return pipeline;
+  };
+
+  await fs.mkdir(path.dirname(outputPath), { recursive: true });
+
+  if (ext === ".png") {
+    try {
+      await buildPipeline()
+        .png({
+          palette: true,
+          quality: OPTIMIZE_CONFIG.pngQuality,
+          compressionLevel: 9,
+          effort: 8,
+        })
+        .toFile(outputPath);
+    } catch {
+      await buildPipeline()
+        .png({
+          compressionLevel: 9,
+          effort: 8,
+        })
+        .toFile(outputPath);
+    }
+  } else if (ext === ".jpg" || ext === ".jpeg") {
+    await buildPipeline()
+      .jpeg({
+        quality: OPTIMIZE_CONFIG.jpegQuality,
+        mozjpeg: true,
+        progressive: true,
+      })
+      .toFile(outputPath);
+  } else if (isWebp) {
+    await buildPipeline()
+      .webp({
+        quality: OPTIMIZE_CONFIG.webpQuality,
+        effort: 5,
+      })
+      .toFile(outputPath);
+  } else {
+    return null;
+  }
+
+  const stat = await fs.stat(outputPath);
+  if (stat.size > 0 && stat.size < file.size) {
+    return {
+      ...file,
+      fullPath: outputPath,
+      size: stat.size,
+    };
+  }
+
+  await fs.rm(outputPath, { force: true }).catch(() => {});
+  return null;
+}
+
+async function optimizeGameAudio(file, outputPath) {
+  if (file.size < OPTIMIZE_CONFIG.minAudioOptimizeBytes) {
+    return null;
+  }
+
+  const ext = path.extname(file.relativePath).toLowerCase();
+  await fs.mkdir(path.dirname(outputPath), { recursive: true });
+
+  let codecArgs;
+  if (ext === ".mp3") {
+    codecArgs = [
+      "-vn",
+      "-map_metadata",
+      "-1",
+      "-c:a",
+      "libmp3lame",
+      "-b:a",
+      OPTIMIZE_CONFIG.audioBitrate,
+      "-ar",
+      String(OPTIMIZE_CONFIG.audioSampleRate),
+    ];
+  } else if (ext === ".m4a") {
+    codecArgs = [
+      "-vn",
+      "-map_metadata",
+      "-1",
+      "-c:a",
+      "aac",
+      "-b:a",
+      OPTIMIZE_CONFIG.audioBitrate,
+      "-ar",
+      String(OPTIMIZE_CONFIG.audioSampleRate),
+      "-movflags",
+      "+faststart",
+    ];
+  } else if (ext === ".ogg") {
+    codecArgs = [
+      "-vn",
+      "-map_metadata",
+      "-1",
+      "-c:a",
+      "libvorbis",
+      "-q:a",
+      "4",
+      "-ar",
+      String(OPTIMIZE_CONFIG.audioSampleRate),
+    ];
+  } else if (ext === ".wav") {
+    codecArgs = [
+      "-vn",
+      "-map_metadata",
+      "-1",
+      "-c:a",
+      "pcm_s16le",
+      "-ar",
+      String(OPTIMIZE_CONFIG.audioSampleRate),
+    ];
+  } else {
+    return null;
+  }
+
+  await runFfmpeg(["-i", file.fullPath, ...codecArgs, outputPath]);
+
+  const stat = await fs.stat(outputPath);
+  if (stat.size > 0 && stat.size < file.size) {
+    return {
+      ...file,
+      fullPath: outputPath,
+      size: stat.size,
+    };
+  }
+
+  await fs.rm(outputPath, { force: true }).catch(() => {});
+  return null;
+}
+
+async function optimizeGameVideo(file, outputPath) {
+  const ext = path.extname(file.relativePath).toLowerCase();
+  await fs.mkdir(path.dirname(outputPath), { recursive: true });
+
+  const scaleFilter = `scale='min(${OPTIMIZE_CONFIG.videoMaxWidth},iw)':'min(${OPTIMIZE_CONFIG.videoMaxHeight},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`;
+
+  let codecArgs;
+  if (ext === ".mp4" || ext === ".mov") {
+    codecArgs = [
+      "-map",
+      "0:v:0",
+      "-map",
+      "0:a:0?",
+      "-vf",
+      scaleFilter,
+      "-c:v",
+      "libx264",
+      "-preset",
+      "medium",
+      "-crf",
+      String(OPTIMIZE_CONFIG.videoCrf),
+      "-pix_fmt",
+      "yuv420p",
+      "-c:a",
+      "aac",
+      "-b:a",
+      OPTIMIZE_CONFIG.videoAudioBitrate,
+      "-ar",
+      String(OPTIMIZE_CONFIG.audioSampleRate),
+      "-movflags",
+      "+faststart",
+    ];
+  } else if (ext === ".webm") {
+    codecArgs = [
+      "-map",
+      "0:v:0",
+      "-map",
+      "0:a:0?",
+      "-vf",
+      scaleFilter,
+      "-c:v",
+      "libvpx-vp9",
+      "-crf",
+      String(OPTIMIZE_CONFIG.videoWebmCrf),
+      "-b:v",
+      "0",
+      "-deadline",
+      "good",
+      "-cpu-used",
+      "3",
+      "-pix_fmt",
+      "yuv420p",
+      "-c:a",
+      "libopus",
+      "-b:a",
+      OPTIMIZE_CONFIG.videoWebmAudioBitrate,
+    ];
+  } else {
+    return null;
+  }
+
+  await runFfmpeg(["-i", file.fullPath, ...codecArgs, outputPath]);
+
+  const stat = await fs.stat(outputPath);
+  if (stat.size > 0 && stat.size < file.size) {
+    return {
+      ...file,
+      fullPath: outputPath,
+      size: stat.size,
+    };
+  }
+
+  await fs.rm(outputPath, { force: true }).catch(() => {});
+  return null;
+}
+
+async function optimizeCoverImage(coverFile, workDir) {
+  const outputPath = path.join(workDir, "cover-optimized.webp");
+  const beforeBytes = coverFile.size;
+
+  try {
+    await sharp(coverFile.fullPath, { animated: false })
+      .rotate()
+      .resize({
+        width: OPTIMIZE_CONFIG.maxCoverEdge,
+        height: OPTIMIZE_CONFIG.maxCoverEdge,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .webp({
+        quality: OPTIMIZE_CONFIG.coverWebpQuality,
+        effort: 5,
+      })
+      .toFile(outputPath);
+
+    const stat = await fs.stat(outputPath);
+    if (stat.size > 0 && stat.size < beforeBytes) {
+      const baseName = path.basename(coverFile.relativePath, path.extname(coverFile.relativePath));
+      return {
+        file: {
+          ...coverFile,
+          fullPath: outputPath,
+          relativePath: `${baseName}.webp`,
+          size: stat.size,
+          contentType: "image/webp",
+          ext: ".webp",
+        },
+        beforeBytes,
+        afterBytes: stat.size,
+        optimized: true,
+        convertedToWebp: coverFile.ext !== ".webp",
+      };
+    }
+
+    await fs.rm(outputPath, { force: true }).catch(() => {});
+    return {
+      file: coverFile,
+      beforeBytes,
+      afterBytes: beforeBytes,
+      optimized: false,
+      convertedToWebp: false,
+    };
+  } catch (error) {
+    await fs.rm(outputPath, { force: true }).catch(() => {});
+    console.warn(`Warning: failed optimizing cover "${coverFile.relativePath}" (${error.message}); using original.`);
+    return {
+      file: coverFile,
+      beforeBytes,
+      afterBytes: beforeBytes,
+      optimized: false,
+      convertedToWebp: false,
+    };
+  }
+}
+
+async function optimizeGameFiles(gameFiles, workDir) {
+  const results = [...gameFiles];
+  const stats = {
+    image: { total: 0, optimized: 0, failed: 0, beforeBytes: 0, afterBytes: 0 },
+    audio: { total: 0, optimized: 0, failed: 0, beforeBytes: 0, afterBytes: 0 },
+    video: { total: 0, optimized: 0, failed: 0, beforeBytes: 0, afterBytes: 0 },
+  };
+
+  const imageTasks = [];
+  const mediaTasks = [];
+
+  for (let i = 0; i < gameFiles.length; i++) {
+    const file = gameFiles[i];
+    const kind = classifyOptimizableAsset(file.relativePath);
+    if (!kind) continue;
+
+    stats[kind].total++;
+    stats[kind].beforeBytes += file.size;
+
+    const task = { index: i, file, kind };
+    if (kind === "image") {
+      imageTasks.push(task);
+    } else {
+      mediaTasks.push(task);
+    }
+  }
+
+  const totalOptimizable = imageTasks.length + mediaTasks.length;
+  if (totalOptimizable === 0) {
+    return { files: results, stats, totalBefore: 0, totalAfter: 0 };
+  }
+
+  console.log(
+    `\nOptimizing media (Balanced): ${imageTasks.length} image(s), ${stats.audio.total} audio, ${stats.video.total} video...`
+  );
+
+  const bundleWorkDir = path.join(workDir, "bundle");
+
+  if (imageTasks.length > 0) {
+    await runWithConcurrency(imageTasks, OPTIMIZE_CONFIG.imageConcurrency, async ({ index, file }) => {
+      const outputPath = path.join(bundleWorkDir, ...file.relativePath.split("/"));
+      try {
+        const optimized = await optimizeGameImage(file, outputPath);
+        if (optimized) {
+          results[index] = optimized;
+          stats.image.optimized++;
+          stats.image.afterBytes += optimized.size;
+        } else {
+          stats.image.afterBytes += file.size;
+        }
+      } catch (error) {
+        stats.image.failed++;
+        stats.image.afterBytes += file.size;
+        await fs.rm(outputPath, { force: true }).catch(() => {});
+        console.warn(`  Warning: image "${file.relativePath}" skipped (${error.message}); using original.`);
+      }
+    });
+  }
+
+  if (mediaTasks.length > 0) {
+    await runWithConcurrency(mediaTasks, OPTIMIZE_CONFIG.mediaConcurrency, async ({ index, file, kind }) => {
+      const outputPath = path.join(bundleWorkDir, ...file.relativePath.split("/"));
+      try {
+        const optimized =
+          kind === "audio"
+            ? await optimizeGameAudio(file, outputPath)
+            : await optimizeGameVideo(file, outputPath);
+        if (optimized) {
+          results[index] = optimized;
+          stats[kind].optimized++;
+          stats[kind].afterBytes += optimized.size;
+        } else {
+          stats[kind].afterBytes += file.size;
+        }
+      } catch (error) {
+        stats[kind].failed++;
+        stats[kind].afterBytes += file.size;
+        await fs.rm(outputPath, { force: true }).catch(() => {});
+        console.warn(`  Warning: ${kind} "${file.relativePath}" skipped (${error.message}); using original.`);
+      }
+    });
+  }
+
+  const totalBefore = gameFiles.reduce((sum, f) => sum + f.size, 0);
+  const totalAfter = results.reduce((sum, f) => sum + f.size, 0);
+
+  return { files: results, stats, totalBefore, totalAfter };
+}
+
+function printOptimizationSummary(optResult) {
+  const { stats, totalBefore, totalAfter } = optResult;
+  const rows = [
+    ["Images", stats.image],
+    ["Audio", stats.audio],
+    ["Video", stats.video],
+  ].filter(([, bucket]) => bucket.total > 0);
+
+  if (rows.length === 0) return;
+
+  console.log("Optimization summary:");
+  for (const [label, bucket] of rows) {
+    const failedNote = bucket.failed > 0 ? `, ${bucket.failed} fallback` : "";
+    console.log(
+      `  ${label.padEnd(7)} ${bucket.optimized}/${bucket.total} smaller  ${formatBytes(bucket.beforeBytes)} -> ${formatBytes(bucket.afterBytes)} (${formatSavingsPct(bucket.beforeBytes, bucket.afterBytes)}${failedNote})`
+    );
+  }
+  const saved = Math.max(0, totalBefore - totalAfter);
+  console.log(
+    `  Bundle: ${formatBytes(totalBefore)} -> ${formatBytes(totalAfter)} (saved ${formatBytes(saved)}, ${formatSavingsPct(totalBefore, totalAfter)})`
+  );
 }
 
 async function resolveRootDirectory(extractedDir) {
@@ -638,94 +1107,118 @@ async function main() {
   // MODE 1: Cover / Metadata-only update (no --source -> skip 54MB re-upload)
   // =========================================================================
   if (!args.source) {
-    const coverExt = explicitCover ? explicitCover.ext : null;
-    const coverFileName = coverExt ? `cover-${timestampSec}${coverExt}` : null;
-    const coverStorageKey = coverFileName ? `${args.slug}/${COVERS_FOLDER}/${coverFileName}` : null;
+    let optTempDir = null;
+    try {
+      let coverToUpload = explicitCover;
+      let coverOptResult = null;
 
-    console.log(`Mode:           Cover / Metadata update only (no bundle re-upload)`);
-    console.log(`Game slug:      ${args.slug}`);
-    if (explicitManifest) {
-      console.log(`Manifest file:  ${args.meta} (${JSON.stringify(explicitManifest)})`);
-    }
-    if (args.thumbnail) {
-      console.log(`Cover image:    ${args.thumbnail} (from --thumbnail)`);
-    } else if (explicitCover && coverStorageKey) {
-      console.log(`Cover image:    ${explicitCover.relativePath} (${formatBytes(explicitCover.size)}) -> ${coverStorageKey}`);
-      if (explicitCover.size > RECOMMENDED_COVER_MAX_BYTES) {
-        console.warn(
-          `Tip: Cover image is ${formatBytes(explicitCover.size)}. Consider WebP 1280x720 (< 300 KB) for faster page load.`
+      if (args.optimize && !args.thumbnail && explicitCover) {
+        optTempDir = await fs.mkdtemp(path.join(os.tmpdir(), "ispring-opt-"));
+        coverOptResult = await optimizeCoverImage(explicitCover, optTempDir);
+        coverToUpload = coverOptResult.file;
+      }
+
+      const coverExt = coverToUpload ? coverToUpload.ext : null;
+      const coverFileName = coverExt ? `cover-${timestampSec}${coverExt}` : null;
+      const coverStorageKey = coverFileName ? `${args.slug}/${COVERS_FOLDER}/${coverFileName}` : null;
+
+      console.log(`Mode:           Cover / Metadata update only (no bundle re-upload)`);
+      console.log(`Game slug:      ${args.slug}`);
+      console.log(`Optimize:       ${args.optimize ? "enabled (Balanced)" : "disabled (--no-optimize)"}`);
+      if (explicitManifest) {
+        console.log(`Manifest file:  ${args.meta} (${JSON.stringify(explicitManifest)})`);
+      }
+      if (args.thumbnail) {
+        console.log(`Cover image:    ${args.thumbnail} (from --thumbnail)`);
+      } else if (coverToUpload && coverStorageKey) {
+        if (coverOptResult?.optimized) {
+          const convTag = coverOptResult.convertedToWebp ? " -> WebP" : "";
+          console.log(
+            `Cover image:    ${explicitCover.relativePath} (${formatBytes(coverOptResult.beforeBytes)} -> ${formatBytes(coverOptResult.afterBytes)}, ${formatSavingsPct(coverOptResult.beforeBytes, coverOptResult.afterBytes)}${convTag}) -> ${coverStorageKey}`
+          );
+        } else {
+          console.log(`Cover image:    ${coverToUpload.relativePath} (${formatBytes(coverToUpload.size)}) -> ${coverStorageKey}`);
+        }
+        if (coverToUpload.size > RECOMMENDED_COVER_MAX_BYTES) {
+          console.warn(
+            `Tip: Cover image is ${formatBytes(coverToUpload.size)}. Consider WebP 1280x720 (< 300 KB) for faster page load.`
+          );
+        }
+      }
+
+      if (args.dryRun) {
+        console.log("\nDry run mode — no Storage or Database changes made.");
+        return;
+      }
+
+      const { supabase, bucket } = createAdminSupabase();
+
+      const { data: existingRow, error: fetchError } = await supabase
+        .from("powerpoint_games")
+        .select("slug, title, description, alt, thumbnail_url, sort_order, is_published")
+        .eq("slug", args.slug)
+        .maybeSingle();
+
+      if (fetchError) {
+        throw new Error(`Failed reading powerpoint_games: ${fetchError.message}`);
+      }
+      if (!existingRow) {
+        throw new Error(
+          `Game "${args.slug}" does not exist in powerpoint_games yet. Upload it first with --source <folder-or-zip>.`
         );
       }
-    }
 
-    if (args.dryRun) {
-      console.log("\nDry run mode — no Storage or Database changes made.");
+      let uploadedCoverUrl = null;
+      if (!args.thumbnail && coverToUpload && coverStorageKey) {
+        console.log(`\nUploading cover image to "${bucket}/${coverStorageKey}"...`);
+        await uploadFileWithRetry(supabase, bucket, coverStorageKey, coverToUpload);
+        uploadedCoverUrl = supabase.storage.from(bucket).getPublicUrl(coverStorageKey).data.publicUrl;
+      }
+
+      const patch = {
+        title: args.title || explicitManifest?.title || existingRow.title,
+        description:
+          args.description ||
+          (explicitManifest?.description !== undefined
+            ? explicitManifest.description
+            : existingRow.description),
+        alt: args.alt || explicitManifest?.alt || existingRow.alt,
+        thumbnail_url: args.thumbnail || uploadedCoverUrl || existingRow.thumbnail_url,
+        sort_order:
+          args.sortOrder ?? explicitManifest?.sortOrder ?? existingRow.sort_order,
+        is_published:
+          explicitManifest?.isPublished !== undefined
+            ? explicitManifest.isPublished
+            : existingRow.is_published,
+      };
+
+      const { error: updateError } = await supabase
+        .from("powerpoint_games")
+        .update(patch)
+        .eq("slug", args.slug);
+
+      if (updateError) {
+        throw new Error(`Failed updating powerpoint_games row: ${updateError.message}`);
+      }
+
+      console.log(`\nDatabase updated for "${patch.title}" (/play/${args.slug}).`);
+      console.log(`Cover image URL: ${patch.thumbnail_url}`);
+
+      if (coverFileName && uploadedCoverUrl) {
+        await pruneOldCovers(supabase, bucket, args.slug, coverFileName, args.keep);
+      }
+
+      if (args.revalidate) {
+        await triggerRevalidation(args.slug);
+      }
+
+      console.log("\nDone!");
       return;
+    } finally {
+      if (optTempDir) {
+        await fs.rm(optTempDir, { recursive: true, force: true }).catch(() => {});
+      }
     }
-
-    const { supabase, bucket } = createAdminSupabase();
-
-    const { data: existingRow, error: fetchError } = await supabase
-      .from("powerpoint_games")
-      .select("slug, title, description, alt, thumbnail_url, sort_order, is_published")
-      .eq("slug", args.slug)
-      .maybeSingle();
-
-    if (fetchError) {
-      throw new Error(`Failed reading powerpoint_games: ${fetchError.message}`);
-    }
-    if (!existingRow) {
-      throw new Error(
-        `Game "${args.slug}" does not exist in powerpoint_games yet. Upload it first with --source <folder-or-zip>.`
-      );
-    }
-
-    let uploadedCoverUrl = null;
-    if (!args.thumbnail && explicitCover && coverStorageKey) {
-      console.log(`\nUploading cover image to "${bucket}/${coverStorageKey}"...`);
-      await uploadFileWithRetry(supabase, bucket, coverStorageKey, explicitCover);
-      uploadedCoverUrl = supabase.storage.from(bucket).getPublicUrl(coverStorageKey).data.publicUrl;
-    }
-
-    const patch = {
-      title: args.title || explicitManifest?.title || existingRow.title,
-      description:
-        args.description ||
-        (explicitManifest?.description !== undefined
-          ? explicitManifest.description
-          : existingRow.description),
-      alt: args.alt || explicitManifest?.alt || existingRow.alt,
-      thumbnail_url: args.thumbnail || uploadedCoverUrl || existingRow.thumbnail_url,
-      sort_order:
-        args.sortOrder ?? explicitManifest?.sortOrder ?? existingRow.sort_order,
-      is_published:
-        explicitManifest?.isPublished !== undefined
-          ? explicitManifest.isPublished
-          : existingRow.is_published,
-    };
-
-    const { error: updateError } = await supabase
-      .from("powerpoint_games")
-      .update(patch)
-      .eq("slug", args.slug);
-
-    if (updateError) {
-      throw new Error(`Failed updating powerpoint_games row: ${updateError.message}`);
-    }
-
-    console.log(`\nDatabase updated for "${patch.title}" (/play/${args.slug}).`);
-    console.log(`Cover image URL: ${patch.thumbnail_url}`);
-
-    if (coverFileName && uploadedCoverUrl) {
-      await pruneOldCovers(supabase, bucket, args.slug, coverFileName, args.keep);
-    }
-
-    if (args.revalidate) {
-      await triggerRevalidation(args.slug);
-    }
-
-    console.log("\nDone!");
-    return;
   }
 
   // =========================================================================
@@ -740,6 +1233,7 @@ async function main() {
   const sourceStat = await fs.stat(resolvedSource);
 
   let tempDir = null;
+  let optTempDir = null;
   try {
     let packageRoot = resolvedSource;
 
@@ -769,7 +1263,7 @@ async function main() {
     const manifest = { ...(packageManifest || {}), ...(explicitManifest || {}) };
 
     const packageCoverFile = detectCoverInPackage(allFiles);
-    const coverToUpload = !args.thumbnail
+    const rawCoverToUpload = !args.thumbnail
       ? explicitCover ||
         (packageCoverFile
           ? { ...packageCoverFile, ext: path.extname(packageCoverFile.relativePath).toLowerCase() }
@@ -781,22 +1275,50 @@ async function main() {
     if (packageManifestFile) excludedRelPaths.add(packageManifestFile.relativePath.toLowerCase());
     if (packageCoverFile) excludedRelPaths.add(packageCoverFile.relativePath.toLowerCase());
 
-    const gameFiles = allFiles.filter((f) => !excludedRelPaths.has(f.relativePath.toLowerCase()));
-    if (gameFiles.length === 0) {
+    const rawGameFiles = allFiles.filter((f) => !excludedRelPaths.has(f.relativePath.toLowerCase()));
+    if (rawGameFiles.length === 0) {
       throw new Error("No game files found after excluding thongtin.json / anhnen.*.");
     }
 
-    const entryFile = detectEntryFile(gameFiles, args.entry || manifest.entryFile || "");
+    const entryFile = detectEntryFile(rawGameFiles, args.entry || manifest.entryFile || "");
+    const rawTotalBytes = rawGameFiles.reduce((sum, file) => sum + file.size, 0);
+
+    let gameFiles = rawGameFiles;
+    let coverToUpload = rawCoverToUpload;
+    let optResult = null;
+    let coverOptResult = null;
+
+    if (args.optimize) {
+      optTempDir = await fs.mkdtemp(path.join(os.tmpdir(), "ispring-opt-"));
+      optResult = await optimizeGameFiles(rawGameFiles, optTempDir);
+      gameFiles = optResult.files;
+      if (rawCoverToUpload) {
+        coverOptResult = await optimizeCoverImage(rawCoverToUpload, optTempDir);
+        coverToUpload = coverOptResult.file;
+      }
+    }
+
     const totalBytes = gameFiles.reduce((sum, file) => sum + file.size, 0);
     const storagePrefix = `${args.slug}/${version}`;
     const coverFileName = coverToUpload ? `cover-${timestampSec}${coverToUpload.ext}` : null;
     const coverStorageKey = coverFileName ? `${args.slug}/${COVERS_FOLDER}/${coverFileName}` : null;
 
-    console.log(`Game slug:      ${args.slug}`);
+    console.log(`\nGame slug:      ${args.slug}`);
     console.log(`Version:        ${version}`);
     console.log(`Storage prefix: ${storagePrefix}`);
     console.log(`Entry HTML:     ${entryFile}`);
-    console.log(`Game files:     ${gameFiles.length} (${formatBytes(totalBytes)})`);
+    console.log(`Optimize:       ${args.optimize ? "enabled (Balanced)" : "disabled (--no-optimize)"}`);
+    if (optResult && totalBytes < rawTotalBytes) {
+      console.log(
+        `Game files:     ${gameFiles.length} (${formatBytes(rawTotalBytes)} -> ${formatBytes(totalBytes)}, ${formatSavingsPct(rawTotalBytes, totalBytes)})`
+      );
+    } else {
+      console.log(`Game files:     ${gameFiles.length} (${formatBytes(totalBytes)})`);
+    }
+
+    if (optResult) {
+      printOptimizationSummary(optResult);
+    }
 
     if (packageManifestFile || explicitManifest) {
       const sourceLabel = explicitManifest ? args.meta : packageManifestFile.relativePath;
@@ -810,9 +1332,16 @@ async function main() {
       console.log(`Cover image:    ${args.thumbnail} (from --thumbnail)`);
     } else if (coverToUpload && coverStorageKey) {
       const origin = explicitCover ? `from --cover` : `detected in package`;
-      console.log(
-        `Cover image:    ${coverToUpload.relativePath} (${formatBytes(coverToUpload.size)}, ${origin}) -> ${coverStorageKey}`
-      );
+      if (coverOptResult?.optimized) {
+        const convTag = coverOptResult.convertedToWebp ? " -> WebP" : "";
+        console.log(
+          `Cover image:    ${rawCoverToUpload.relativePath} (${formatBytes(coverOptResult.beforeBytes)} -> ${formatBytes(coverOptResult.afterBytes)}, ${formatSavingsPct(coverOptResult.beforeBytes, coverOptResult.afterBytes)}${convTag}, ${origin}) -> ${coverStorageKey}`
+        );
+      } else {
+        console.log(
+          `Cover image:    ${coverToUpload.relativePath} (${formatBytes(coverToUpload.size)}, ${origin}) -> ${coverStorageKey}`
+        );
+      }
       if (coverToUpload.size > RECOMMENDED_COVER_MAX_BYTES) {
         console.warn(
           `Tip: Cover image is ${formatBytes(coverToUpload.size)}. Consider WebP 1280x720 (< 300 KB) for faster page load.`
@@ -825,8 +1354,12 @@ async function main() {
     }
 
     if (args.dryRun) {
-      console.log("\nDry run mode — sample game files:");
-      for (const sample of gameFiles.slice(0, 15)) {
+      const largest = [...gameFiles].sort((a, b) => b.size - a.size).slice(0, 15);
+      const dryRunHeading = args.optimize
+        ? "\nDry run mode — largest game files after optimization (no upload performed):"
+        : "\nDry run mode — largest game files (no upload performed):";
+      console.log(dryRunHeading);
+      for (const sample of largest) {
         console.log(`  - ${sample.relativePath} (${sample.contentType}, ${formatBytes(sample.size)})`);
       }
       if (gameFiles.length > 15) {
@@ -928,6 +1461,9 @@ async function main() {
   } finally {
     if (tempDir) {
       await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+    }
+    if (optTempDir) {
+      await fs.rm(optTempDir, { recursive: true, force: true }).catch(() => {});
     }
   }
 }

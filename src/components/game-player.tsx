@@ -322,7 +322,15 @@ export default function GamePlayer({
                   <div className="gp-overlay" role="status" aria-live="polite">
                     {game.thumbnailUrl && (
                       <div className="gp-overlay-bg" aria-hidden="true">
-                        <Image src={game.thumbnailUrl} alt="" fill sizes="100vw" loading="eager" fetchPriority="high" />
+                        <Image
+                          src={game.thumbnailUrl}
+                          alt=""
+                          fill
+                          sizes="480px"
+                          quality={40}
+                          loading="lazy"
+                          fetchPriority="low"
+                        />
                       </div>
                     )}
                     <div className="gp-card">
@@ -360,7 +368,13 @@ export default function GamePlayer({
               <div className="gp-overlay">
                 {game.thumbnailUrl && (
                   <div className="gp-overlay-bg">
-                    <Image src={game.thumbnailUrl} alt={game.alt} fill sizes="100vw" loading="eager" fetchPriority="high" />
+                    <Image
+                      src={game.thumbnailUrl}
+                      alt={game.alt}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 1280px"
+                      loading="eager"
+                    />
                   </div>
                 )}
                 <div className="gp-card">

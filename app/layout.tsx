@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Pangolin, Playfair_Display } from "next/font/google";
+import { getSupabaseUrl } from "@/src/lib/supabase";
 import { THEME_BOOTSTRAP } from "@/src/lib/theme";
 import "./globals.css";
 
@@ -29,7 +30,19 @@ export const metadata: Metadata = {
     "Dương Tấn Nam: sáu năm viết code, giờ dạy Tin học THCS ở Dương Hòa, Hà Nội. Đây là nơi tôi để lại những thứ mình làm cho lớp học.",
 };
 
+function getSupabaseOrigin(): string | null {
+  const raw = getSupabaseUrl();
+  if (!raw) return null;
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return null;
+  }
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  const supabaseOrigin = getSupabaseOrigin();
+
   return (
     <html
       lang="vi"
@@ -38,6 +51,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${playfairDisplay.variable} ${pangolin.variable} h-full antialiased`}
     >
       <head>
+        {supabaseOrigin && (
+          <>
+            <link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />
+            <link rel="dns-prefetch" href={supabaseOrigin} />
+          </>
+        )}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
       {/* ColorZilla may add a shortcut attribute to the body before hydration. */}

@@ -17,6 +17,8 @@ function buildHtmlHeaders(extra?: Record<string, string>): Headers {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
     "Cache-Control": IMMUTABLE_CACHE_CONTROL,
+    "CDN-Cache-Control": IMMUTABLE_CACHE_CONTROL,
+    "Vercel-CDN-Cache-Control": IMMUTABLE_CACHE_CONTROL,
     ...extra,
   });
   return headers;
@@ -59,6 +61,8 @@ async function handleProxy(
       headers: {
         Location: redirectUrl.toString(),
         "Cache-Control": IMMUTABLE_CACHE_CONTROL,
+        "CDN-Cache-Control": IMMUTABLE_CACHE_CONTROL,
+        "Vercel-CDN-Cache-Control": IMMUTABLE_CACHE_CONTROL,
       },
     });
   }
@@ -70,9 +74,16 @@ async function handleProxy(
     upstreamResponse = await fetch(upstreamUrl, {
       method: isHead ? "HEAD" : "GET",
       redirect: "follow",
+      ...(isHead ? {} : { cache: "force-cache" }),
     });
   } catch {
-    return new Response("Unable to reach game storage.", { status: 502 });
+    return new Response("Unable to reach game storage.", {
+      status: 502,
+      headers: {
+        "Cache-Control": "no-store",
+        "CDN-Cache-Control": "no-store",
+      },
+    });
   }
 
   if (!upstreamResponse.ok) {
@@ -81,6 +92,7 @@ async function handleProxy(
       status,
       headers: {
         "Cache-Control": "no-store",
+        "CDN-Cache-Control": "no-store",
       },
     });
   }
