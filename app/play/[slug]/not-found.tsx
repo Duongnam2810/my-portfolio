@@ -1,50 +1,28 @@
 import Link from "next/link";
+import "@/src/components/game-player.css";
 
 export default function GameNotFound() {
   return (
-    <main
-      style={{
-        minHeight: "100dvh",
-        display: "grid",
-        placeItems: "center",
-        padding: 24,
-        background: "var(--background)",
-        color: "var(--foreground)",
-        fontFamily: "var(--font-geist-sans), 'Segoe UI', sans-serif",
-      }}
-    >
-      <div
-        style={{
-          maxWidth: 440,
-          textAlign: "center",
-          padding: "28px 24px",
-          borderRadius: 14,
-          border: "1px solid color-mix(in oklab, currentColor 16%, transparent)",
-        }}
-      >
-        <p style={{ margin: "0 0 8px", fontSize: "0.8125rem", opacity: 0.68 }}>404 · Trò chơi PowerPoint</p>
-        <h1 style={{ margin: "0 0 10px", fontSize: "1.35rem", fontWeight: 600 }}>
-          Không tìm thấy trò chơi này
-        </h1>
-        <p style={{ margin: "0 0 20px", fontSize: "0.92rem", lineHeight: 1.55, opacity: 0.78 }}>
+    <main className="gp-page gp-not-found">
+      <div className="gp-not-found-card">
+        <p className="gp-not-found-kicker">404 · Trò chơi PowerPoint</p>
+        <h1 className="gp-not-found-title">Không tìm thấy trò chơi này</h1>
+        <p className="gp-not-found-desc">
           Đường dẫn trò chơi không tồn tại hoặc đã được ẩn khỏi danh sách học liệu.
         </p>
-        <Link
-          href="/#projects"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            height: 40,
-            padding: "0 16px",
-            borderRadius: 9,
-            background: "currentColor",
-            textDecoration: "none",
-          }}
-        >
-          <span style={{ color: "var(--background)", fontSize: "0.875rem", fontWeight: 500 }}>
-            ← Quay lại mục Sản phẩm và học liệu
-          </span>
+        <Link href="/#projects" className="gp-btn gp-btn-primary">
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            aria-hidden="true"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13 8H3m4-4L3 8l4 4" />
+          </svg>
+          <span>Quay lại mục Giảng dạy</span>
         </Link>
       </div>
     </main>

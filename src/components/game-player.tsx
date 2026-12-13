@@ -16,6 +16,213 @@ type FullscreenCapableDocument = Document & {
   webkitExitFullscreen?: () => Promise<void> | void;
 };
 
+function GameSwitcher({
+  allGames,
+  activeSlug,
+  onSelectOther,
+}: {
+  allGames: PowerPointGame[];
+  activeSlug: string;
+  onSelectOther: () => void;
+}) {
+  const scrollerRef = React.useRef<HTMLDivElement | null>(null);
+  const draggedRef = React.useRef(false);
+  const [dragging, setDragging] = React.useState(false);
+  const [scrollState, setScrollState] = React.useState({
+    canLeft: false,
+    canRight: false,
+    overflows: false,
+  });
+
+  const activeIndex = Math.max(
+    0,
+    allGames.findIndex((item) => item.slug === activeSlug)
+  );
+  const pad2 = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+
+  const updateScrollState = React.useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const overflows = maxScroll > 2;
+    const canLeft = overflows && el.scrollLeft > 2;
+    const canRight = overflows && el.scrollLeft < maxScroll - 2;
+    setScrollState((prev) =>
+      prev.canLeft === canLeft && prev.canRight === canRight && prev.overflows === overflows
+        ? prev
+        : { canLeft, canRight, overflows }
+    );
+  }, []);
+
+  React.useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+
+    const activeTab = el.querySelector<HTMLElement>('[aria-current="page"]');
+    if (activeTab) {
+      const targetLeft = activeTab.offsetLeft - (el.clientWidth - activeTab.offsetWidth) / 2;
+      el.scrollLeft = Math.max(0, targetLeft);
+    }
+
+    updateScrollState();
+
+    const onWheel = (event: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth + 2) return;
+      const delta =
+        Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      if (delta === 0) return;
+      event.preventDefault();
+      el.scrollLeft += delta;
+    };
+
+    const ro = new ResizeObserver(updateScrollState);
+    ro.observe(el);
+    el.addEventListener("scroll", updateScrollState, { passive: true });
+    el.addEventListener("wheel", onWheel, { passive: false });
+
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", updateScrollState);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [activeSlug, allGames.length, updateScrollState]);
+
+  const handleMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const el = scrollerRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 2) return;
+
+    const startX = event.clientX;
+    const startScrollLeft = el.scrollLeft;
+    let moved = false;
+    draggedRef.current = false;
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      const dx = moveEvent.clientX - startX;
+      if (!moved && Math.abs(dx) > 5) {
+        moved = true;
+        draggedRef.current = true;
+        setDragging(true);
+      }
+      if (moved) {
+        moveEvent.preventDefault();
+        el.scrollLeft = startScrollLeft - dx;
+      }
+    };
+
+    const onMouseUp = () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+      if (moved) {
+        setDragging(false);
+        window.setTimeout(() => {
+          draggedRef.current = false;
+        }, 60);
+      }
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+  };
+
+  const scrollByStep = (direction: -1 | 1) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const step = Math.max(200, Math.round(el.clientWidth * 0.65));
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({ left: direction * step, behavior: reduced ? "auto" : "smooth" });
+  };
+
+  if (allGames.length <= 1) return null;
+
+  return (
+    <div
+      className="gp-switcher-bar"
+      data-overflow={scrollState.overflows ? "true" : undefined}
+    >
+      <span className="gp-switcher-meta" aria-hidden="true">
+        <span className="gp-switcher-label">Trò chơi</span>
+        <span className="gp-switcher-count">
+          {pad2(activeIndex + 1)} / {pad2(allGames.length)}
+        </span>
+      </span>
+
+      <div
+        className="gp-switcher-shell"
+        data-can-left={scrollState.canLeft ? "true" : undefined}
+        data-can-right={scrollState.canRight ? "true" : undefined}
+      >
+        {scrollState.overflows && (
+          <button
+            type="button"
+            className="gp-switcher-arrow"
+            disabled={!scrollState.canLeft}
+            onClick={() => scrollByStep(-1)}
+            aria-label="Cuộn danh sách trò chơi sang trái"
+          >
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12.5 5 7.5 10l5 5" />
+            </svg>
+          </button>
+        )}
+
+        <nav
+          ref={scrollerRef}
+          className="gp-switcher"
+          aria-label="Chọn trò chơi PowerPoint"
+          data-scrollable={scrollState.overflows ? "true" : undefined}
+          data-dragging={dragging ? "true" : undefined}
+          data-fade-left={scrollState.canLeft ? "true" : undefined}
+          data-fade-right={scrollState.canRight ? "true" : undefined}
+          onMouseDown={handleMouseDown}
+        >
+          {allGames.map((item) => {
+            const active = item.slug === activeSlug;
+            return (
+              <Link
+                key={item.slug}
+                href={`/play/${item.slug}`}
+                className="gp-tab"
+                draggable={false}
+                aria-current={active ? "page" : undefined}
+                onClick={(event) => {
+                  if (draggedRef.current) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return;
+                  }
+                  if (!active) onSelectOther();
+                }}
+              >
+                <span
+                  className="gp-tab-dot"
+                  data-ready={item.isPlayable ? "true" : "false"}
+                  aria-hidden="true"
+                />
+                <span>{item.title}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        {scrollState.overflows && (
+          <button
+            type="button"
+            className="gp-switcher-arrow"
+            disabled={!scrollState.canRight}
+            onClick={() => scrollByStep(1)}
+            aria-label="Cuộn danh sách trò chơi sang phải"
+          >
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 5 12.5 10l-5 5" />
+            </svg>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function GamePlayer({
   game,
   allGames,
@@ -186,30 +393,6 @@ export default function GamePlayer({
     (candidate) => candidate.slug !== game.slug && candidate.isPlayable
   );
 
-  const renderSwitcher = (extraClassName: string) => (
-    <nav className={`gp-switcher ${extraClassName}`} aria-label="Chọn trò chơi PowerPoint">
-      {allGames.map((item) => {
-        const active = item.slug === game.slug;
-        return (
-          <Link
-            key={item.slug}
-            href={`/play/${item.slug}`}
-            className="gp-tab"
-            aria-current={active ? "page" : undefined}
-            onClick={active ? undefined : stopIframeMedia}
-          >
-            <span
-              className="gp-tab-dot"
-              data-ready={item.isPlayable ? "true" : "false"}
-              aria-hidden="true"
-            />
-            <span>{item.title}</span>
-          </Link>
-        );
-      })}
-    </nav>
-  );
-
   return (
     <div className="gp-page">
       <header className="gp-header">
@@ -230,8 +413,6 @@ export default function GamePlayer({
             <span className="gp-ratio-pill">16:9</span>
           </div>
         </div>
-
-        {renderSwitcher("gp-header-switcher")}
 
         <div className="gp-actions">
           <button
@@ -277,7 +458,11 @@ export default function GamePlayer({
       </header>
 
       <main className="gp-main">
-        {renderSwitcher("gp-mobile-switcher")}
+        <GameSwitcher
+          allGames={allGames}
+          activeSlug={game.slug}
+          onSelectOther={stopIframeMedia}
+        />
 
         <p className="gp-portrait-hint">
           Mẹo: Xoay ngang màn hình hoặc bấm <strong>Toàn màn hình</strong> để trải nghiệm trò chơi tỷ lệ 16:9 rõ nét nhất.
@@ -410,7 +595,7 @@ export default function GamePlayer({
           {game.description || "Học liệu Tin học tương tác thiết kế trên PowerPoint (tỷ lệ 16:9)."}
         </p>
         <div className="gp-footer-meta">
-          <span>02 · Trò chơi PowerPoint</span>
+          <span>01 · Trò chơi PowerPoint</span>
           {game.version && <span>Phiên bản: {game.version}</span>}
         </div>
       </footer>
