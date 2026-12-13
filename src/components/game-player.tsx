@@ -16,6 +16,10 @@ type FullscreenCapableDocument = Document & {
   webkitExitFullscreen?: () => Promise<void> | void;
 };
 
+type ShimmedGameWindow = Window & {
+  __dnamTeardown?: () => void;
+};
+
 function GameSwitcher({
   allGames,
   activeSlug,
@@ -233,18 +237,22 @@ export default function GamePlayer({
   const stageRef = React.useRef<FullscreenCapableElement | null>(null);
   const iframeRef = React.useRef<HTMLIFrameElement | null>(null);
   const isStoppedRef = React.useRef(false);
+  const resetRafRef = React.useRef<number | null>(null);
   const iframeSrc = getGameIframeSrc(game);
   const isPlayable = Boolean(iframeSrc);
 
   const [reloadCount, setReloadCount] = React.useState(0);
+  const [isResetting, setIsResetting] = React.useState(false);
   const [loadedRunKey, setLoadedRunKey] = React.useState<string | null>(null);
   const [erroredRunKey, setErroredRunKey] = React.useState<string | null>(null);
   const [isNativeFullscreen, setIsNativeFullscreen] = React.useState(false);
   const [isPseudoFullscreen, setIsPseudoFullscreen] = React.useState(false);
 
   const runKey = iframeSrc ? `${iframeSrc}#${reloadCount}` : null;
-  const isLoading = Boolean(runKey && loadedRunKey !== runKey && erroredRunKey !== runKey);
-  const hasError = Boolean(runKey && erroredRunKey === runKey);
+  const isLoading = Boolean(
+    isResetting || (runKey && loadedRunKey !== runKey && erroredRunKey !== runKey)
+  );
+  const hasError = Boolean(!isResetting && runKey && erroredRunKey === runKey);
   const isFullscreen = isNativeFullscreen || isPseudoFullscreen;
 
   const stopIframeMedia = React.useCallback(() => {
@@ -252,20 +260,20 @@ export default function GamePlayer({
     if (!iframe || isStoppedRef.current) return;
     isStoppedRef.current = true;
 
-    const muteDocument = (doc: Document) => {
+    const pauseDocument = (doc: Document) => {
       doc.querySelectorAll<HTMLMediaElement>("audio, video").forEach((media) => {
         try {
           media.pause();
           media.muted = true;
-          media.removeAttribute("src");
-          media.load();
         } catch {
           // Ignore detached media errors.
         }
       });
       doc.querySelectorAll("iframe").forEach((nested) => {
         try {
-          if (nested.contentDocument) muteDocument(nested.contentDocument);
+          const nestedWin = nested.contentWindow as ShimmedGameWindow | null;
+          nestedWin?.__dnamTeardown?.();
+          if (nested.contentDocument) pauseDocument(nested.contentDocument);
           nested.src = "about:blank";
         } catch {
           // Ignore cross-origin nested frames.
@@ -274,12 +282,10 @@ export default function GamePlayer({
     };
 
     try {
-      const win = iframe.contentWindow;
+      const win = iframe.contentWindow as ShimmedGameWindow | null;
+      win?.__dnamTeardown?.();
       const doc = iframe.contentDocument || win?.document;
-      if (doc) muteDocument(doc);
-      if (win) {
-        win.location.replace("about:blank");
-      }
+      if (doc) pauseDocument(doc);
     } catch {
       // Ignore cross-origin restrictions.
     }
@@ -295,6 +301,7 @@ export default function GamePlayer({
     if (isStoppedRef.current && iframeSrc) {
       // Reload cleanly if React <Activity> reactivates a previously stopped route.
       isStoppedRef.current = false;
+      setIsResetting(false);
       setLoadedRunKey(null);
       setErroredRunKey(null);
       setReloadCount((prev) => prev + 1);
@@ -302,6 +309,10 @@ export default function GamePlayer({
 
     window.addEventListener("pagehide", stopIframeMedia);
     return () => {
+      if (resetRafRef.current !== null) {
+        window.cancelAnimationFrame(resetRafRef.current);
+        resetRafRef.current = null;
+      }
       window.removeEventListener("pagehide", stopIframeMedia);
       stopIframeMedia();
     };
@@ -341,13 +352,39 @@ export default function GamePlayer({
     };
   }, [isPseudoFullscreen]);
 
+  const handleSwitchGame = React.useCallback(() => {
+    stopIframeMedia();
+    setIsResetting(true);
+  }, [stopIframeMedia]);
+
+  const handleExitToPortfolio = React.useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+        return;
+      }
+      stopIframeMedia();
+      setIsResetting(true);
+    },
+    [stopIframeMedia]
+  );
+
   const handleRestart = () => {
     if (!isPlayable) return;
+    if (resetRafRef.current !== null) {
+      window.cancelAnimationFrame(resetRafRef.current);
+      resetRafRef.current = null;
+    }
     stopIframeMedia();
-    isStoppedRef.current = false;
     setLoadedRunKey(null);
     setErroredRunKey(null);
-    setReloadCount((prev) => prev + 1);
+    setIsResetting(true);
+    // Unmount the old iframe for one frame so the browser fully releases its memory/decoders.
+    resetRafRef.current = window.requestAnimationFrame(() => {
+      resetRafRef.current = null;
+      isStoppedRef.current = false;
+      setReloadCount((prev) => prev + 1);
+      setIsResetting(false);
+    });
   };
 
   const handleToggleFullscreen = async () => {
@@ -397,17 +434,18 @@ export default function GamePlayer({
     <div className="gp-page">
       <header className="gp-header">
         <div className="gp-header-left">
-          <Link
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Intentional full reload to release iSpring iframe memory */}
+          <a
             href="/#projects"
             className="gp-back-link"
             aria-label="Quay lại mục Giảng dạy"
-            onClick={stopIframeMedia}
+            onClick={handleExitToPortfolio}
           >
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M13 8H3m4-4L3 8l4 4" />
             </svg>
             <span className="gp-back-label">Quay lại Portfolio</span>
-          </Link>
+          </a>
           <div className="gp-title-wrap">
             <h1 className="gp-title">{game.title}</h1>
             <span className="gp-ratio-pill">16:9</span>
@@ -461,7 +499,7 @@ export default function GamePlayer({
         <GameSwitcher
           allGames={allGames}
           activeSlug={game.slug}
-          onSelectOther={stopIframeMedia}
+          onSelectOther={handleSwitchGame}
         />
 
         <p className="gp-portrait-hint">
@@ -487,21 +525,23 @@ export default function GamePlayer({
           <div className="gp-stage-inner">
             {isPlayable && iframeSrc ? (
               <>
-                <iframe
-                  ref={iframeRef}
-                  key={`${game.slug}-${game.version}-${reloadCount}`}
-                  src={iframeSrc}
-                  title={`${game.title} — Trò chơi PowerPoint tương tác`}
-                  className="gp-iframe"
-                  allow="fullscreen; autoplay"
-                  loading="eager"
-                  onLoad={() => {
-                    if (!isStoppedRef.current) setLoadedRunKey(runKey);
-                  }}
-                  onError={() => {
-                    if (!isStoppedRef.current) setErroredRunKey(runKey);
-                  }}
-                />
+                {!isResetting && (
+                  <iframe
+                    ref={iframeRef}
+                    key={`${game.slug}-${game.version}-${reloadCount}`}
+                    src={iframeSrc}
+                    title={`${game.title} — Trò chơi PowerPoint tương tác`}
+                    className="gp-iframe"
+                    allow="fullscreen; autoplay"
+                    loading="eager"
+                    onLoad={() => {
+                      if (!isStoppedRef.current) setLoadedRunKey(runKey);
+                    }}
+                    onError={() => {
+                      if (!isStoppedRef.current) setErroredRunKey(runKey);
+                    }}
+                  />
+                )}
 
                 {isLoading && !hasError && (
                   <div className="gp-overlay" role="status" aria-live="polite">
@@ -541,9 +581,10 @@ export default function GamePlayer({
                         >
                           Thử tải lại
                         </button>
-                        <Link href="/#projects" className="gp-card-link" onClick={stopIframeMedia}>
+                        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Intentional full reload to release iSpring iframe memory */}
+                        <a href="/#projects" className="gp-card-link" onClick={handleExitToPortfolio}>
                           Quay lại Portfolio
-                        </Link>
+                        </a>
                       </div>
                     </div>
                   </div>
@@ -574,14 +615,15 @@ export default function GamePlayer({
                       <Link
                         href={`/play/${firstOtherPlayable.slug}`}
                         className="gp-card-link gp-card-link-primary"
-                        onClick={stopIframeMedia}
+                        onClick={handleSwitchGame}
                       >
                         Chơi thử {firstOtherPlayable.title}
                       </Link>
                     )}
-                    <Link href="/#projects" className="gp-card-link" onClick={stopIframeMedia}>
+                    {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Intentional full reload to release iSpring iframe memory */}
+                    <a href="/#projects" className="gp-card-link" onClick={handleExitToPortfolio}>
                       ← Quay lại Portfolio
-                    </Link>
+                    </a>
                   </div>
                 </div>
               </div>

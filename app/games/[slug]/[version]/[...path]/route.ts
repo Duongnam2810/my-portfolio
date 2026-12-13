@@ -5,6 +5,7 @@ import {
   isValidVersion,
   normalizeSafeRelativePath,
 } from "@/src/lib/games";
+import { GAME_SHIM_VERSION, injectGamePerfShim } from "@/src/lib/game-perf-shim";
 
 const HTML_EXTENSION_RE = /\.(?:html|htm)$/i;
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
@@ -97,18 +98,41 @@ async function handleProxy(
     });
   }
 
-  const headers = buildHtmlHeaders();
+  const bypassShim = request.nextUrl.searchParams.get("raw") === "1";
+  const headers = buildHtmlHeaders(
+    bypassShim
+      ? {
+          "Cache-Control": "no-store",
+          "CDN-Cache-Control": "no-store",
+          "Vercel-CDN-Cache-Control": "no-store",
+        }
+      : undefined
+  );
   const etag = upstreamResponse.headers.get("etag");
   if (etag) {
-    headers.set("ETag", etag);
+    const resolvedEtag = bypassShim
+      ? etag
+      : etag.endsWith('"')
+        ? `${etag.slice(0, -1)}-shim${GAME_SHIM_VERSION}"`
+        : `${etag}-shim${GAME_SHIM_VERSION}`;
+    headers.set("ETag", resolvedEtag);
   }
 
   if (isHead) {
     return new Response(null, { status: 200, headers });
   }
 
-  const htmlBody = await upstreamResponse.arrayBuffer();
-  return new Response(htmlBody, {
+  const htmlBuffer = await upstreamResponse.arrayBuffer();
+  if (bypassShim) {
+    return new Response(htmlBuffer, {
+      status: 200,
+      headers,
+    });
+  }
+
+  const rawHtml = new TextDecoder("utf-8").decode(htmlBuffer);
+  const optimizedHtml = injectGamePerfShim(rawHtml);
+  return new Response(optimizedHtml, {
     status: 200,
     headers,
   });

@@ -1,3 +1,5 @@
+import { GAME_SHIM_VERSION } from "./game-perf-shim";
+
 export const GAMES_CACHE_TAG = "powerpoint-games";
 
 export type PowerPointGame = {
@@ -67,5 +69,5 @@ export function getGameIframeSrc(game: PowerPointGame): string | null {
   if (!entrySegments) return null;
 
   const encodedEntry = entrySegments.map((segment) => encodeURIComponent(segment)).join("/");
-  return `/games/${encodeURIComponent(game.slug)}/${encodeURIComponent(game.version)}/${encodedEntry}`;
+  return `/games/${encodeURIComponent(game.slug)}/${encodeURIComponent(game.version)}/${encodedEntry}?shim=${GAME_SHIM_VERSION}`;
 }
