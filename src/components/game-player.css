@@ -316,6 +316,11 @@
   flex: none;
 }
 
+.gp-theme-slot {
+  display: inline-flex;
+  flex: none;
+}
+
 .gp-btn {
   display: inline-flex;
   align-items: center;
@@ -691,6 +696,10 @@
 }
 
 @media (max-width: 640px) {
+  .gp-actions {
+    gap: 6px;
+  }
+
   .gp-back-label,
   .gp-btn-label {
     display: none;

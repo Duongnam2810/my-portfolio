@@ -4,8 +4,30 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import ThemeToggle from "@/src/components/theme-toggle";
+import type { GameTourController } from "@/src/components/game-tour";
+import { GAME_TOUR_STORAGE_KEY } from "@/src/lib/game-tour-steps";
 import { getGameIframeSrc, type PowerPointGame } from "@/src/lib/games-shared";
 import "./game-player.css";
+
+let gameTourSeenInSession = false;
+
+function hasSeenGameTour(): boolean {
+  if (gameTourSeenInSession) return true;
+  try {
+    return window.localStorage.getItem(GAME_TOUR_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markGameTourSeen(): void {
+  gameTourSeenInSession = true;
+  try {
+    window.localStorage.setItem(GAME_TOUR_STORAGE_KEY, "1");
+  } catch {
+    // Keep in-memory session flag when storage is unavailable.
+  }
+}
 
 type FullscreenCapableElement = HTMLDivElement & {
   webkitRequestFullscreen?: () => Promise<void> | void;
@@ -142,6 +164,7 @@ function GameSwitcher({
   return (
     <div
       className="gp-switcher-bar"
+      data-tour="game-switcher"
       data-overflow={scrollState.overflows ? "true" : undefined}
     >
       <span className="gp-switcher-meta" aria-hidden="true">
@@ -235,9 +258,13 @@ export default function GamePlayer({
   allGames: PowerPointGame[];
 }) {
   const stageRef = React.useRef<FullscreenCapableElement | null>(null);
+  const stageInnerRef = React.useRef<HTMLDivElement | null>(null);
   const iframeRef = React.useRef<HTMLIFrameElement | null>(null);
   const isStoppedRef = React.useRef(false);
   const resetRafRef = React.useRef<number | null>(null);
+  const tourControllerRef = React.useRef<GameTourController | null>(null);
+  const tourAbortRef = React.useRef<AbortController | null>(null);
+  const tourLaunchingRef = React.useRef(false);
   const iframeSrc = getGameIframeSrc(game);
   const isPlayable = Boolean(iframeSrc);
 
@@ -352,24 +379,114 @@ export default function GamePlayer({
     };
   }, [isPseudoFullscreen]);
 
+  const stopTour = React.useCallback(() => {
+    if (tourAbortRef.current) {
+      tourAbortRef.current.abort();
+      tourAbortRef.current = null;
+    }
+    if (tourControllerRef.current) {
+      tourControllerRef.current.destroy();
+      tourControllerRef.current = null;
+    }
+    tourLaunchingRef.current = false;
+  }, []);
+
+  const launchTour = React.useCallback(
+    async ({
+      waitForPlayerReady,
+      settleIfReady = false,
+      markSeen,
+    }: {
+      waitForPlayerReady: boolean;
+      settleIfReady?: boolean;
+      markSeen: boolean;
+    }) => {
+      if (isFullscreen) return;
+
+      stopTour();
+      const abortController = new AbortController();
+      tourAbortRef.current = abortController;
+      tourLaunchingRef.current = true;
+
+      try {
+        const { startGameTour } = await import("./game-tour");
+        if (abortController.signal.aborted) return;
+
+        const controller = await startGameTour({
+          iframe: iframeRef.current,
+          stageInner: stageInnerRef.current,
+          waitForPlayerReady,
+          settleIfReady,
+          signal: abortController.signal,
+          onStart: () => {
+            if (markSeen) markGameTourSeen();
+          },
+          onFinish: () => {
+            tourControllerRef.current = null;
+          },
+        });
+
+        if (abortController.signal.aborted) {
+          controller?.destroy();
+          return;
+        }
+
+        tourControllerRef.current = controller;
+      } catch {
+        // Gracefully ignore tour load errors so gameplay is never interrupted.
+      } finally {
+        if (tourAbortRef.current === abortController) {
+          tourAbortRef.current = null;
+          tourLaunchingRef.current = false;
+        }
+      }
+    },
+    [isFullscreen, stopTour]
+  );
+
+  React.useEffect(() => {
+    if (isFullscreen) {
+      stopTour();
+    }
+  }, [isFullscreen, stopTour]);
+
+  React.useEffect(() => {
+    if (!isPlayable || isLoading || hasError || isFullscreen) return;
+    if (hasSeenGameTour()) return;
+
+    void launchTour({ waitForPlayerReady: true, settleIfReady: true, markSeen: true });
+    return () => {
+      stopTour();
+    };
+  }, [isPlayable, isLoading, hasError, isFullscreen, runKey, launchTour, stopTour]);
+
+  React.useEffect(() => {
+    return () => {
+      stopTour();
+    };
+  }, [stopTour]);
+
   const handleSwitchGame = React.useCallback(() => {
+    stopTour();
     stopIframeMedia();
     setIsResetting(true);
-  }, [stopIframeMedia]);
+  }, [stopIframeMedia, stopTour]);
 
   const handleExitToPortfolio = React.useCallback(
     (event: React.MouseEvent<HTMLAnchorElement>) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
         return;
       }
+      stopTour();
       stopIframeMedia();
       setIsResetting(true);
     },
-    [stopIframeMedia]
+    [stopIframeMedia, stopTour]
   );
 
   const handleRestart = () => {
     if (!isPlayable) return;
+    stopTour();
     if (resetRafRef.current !== null) {
       window.cancelAnimationFrame(resetRafRef.current);
       resetRafRef.current = null;
@@ -385,6 +502,11 @@ export default function GamePlayer({
       setReloadCount((prev) => prev + 1);
       setIsResetting(false);
     });
+  };
+
+  const handleStartTourClick = () => {
+    if (isFullscreen || tourLaunchingRef.current) return;
+    void launchTour({ waitForPlayerReady: isPlayable, markSeen: true });
   };
 
   const handleToggleFullscreen = async () => {
@@ -453,9 +575,29 @@ export default function GamePlayer({
         </div>
 
         <div className="gp-actions">
+          {!isFullscreen && (
+            <button
+              type="button"
+              className="gp-btn"
+              data-tour="tour-trigger"
+              onClick={handleStartTourClick}
+              disabled={isPlayable && isLoading}
+              aria-label="Mở hướng dẫn sử dụng"
+              title="Hướng dẫn sử dụng"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9.6 9.5a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2.1-2.4 3.4" />
+                <circle cx="12" cy="17.2" r="0.85" fill="currentColor" stroke="none" />
+              </svg>
+              <span className="gp-btn-label">Hướng dẫn</span>
+            </button>
+          )}
+
           <button
             type="button"
             className="gp-btn"
+            data-tour="restart"
             onClick={handleRestart}
             disabled={!isPlayable}
             aria-label="Chơi lại từ đầu"
@@ -470,6 +612,7 @@ export default function GamePlayer({
           <button
             type="button"
             className="gp-btn gp-btn-primary"
+            data-tour="fullscreen"
             onClick={handleToggleFullscreen}
             aria-pressed={isFullscreen}
             aria-label={isFullscreen ? "Thoát toàn màn hình" : "Mở toàn màn hình"}
@@ -487,11 +630,13 @@ export default function GamePlayer({
             <span className="gp-btn-label">{isFullscreen ? "Thu nhỏ" : "Toàn màn hình"}</span>
           </button>
 
-          <ThemeToggle
-            label="Đổi giao diện sáng tối"
-            lightHint="Chuyển sang giao diện sáng"
-            darkHint="Chuyển sang giao diện tối"
-          />
+          <span className="gp-theme-slot" data-tour="theme-toggle">
+            <ThemeToggle
+              label="Đổi giao diện sáng tối"
+              lightHint="Chuyển sang giao diện sáng"
+              darkHint="Chuyển sang giao diện tối"
+            />
+          </span>
         </div>
       </header>
 
@@ -522,7 +667,7 @@ export default function GamePlayer({
             </button>
           )}
 
-          <div className="gp-stage-inner">
+          <div ref={stageInnerRef} className="gp-stage-inner">
             {isPlayable && iframeSrc ? (
               <>
                 {!isResetting && (
@@ -632,7 +777,7 @@ export default function GamePlayer({
         </div>
       </main>
 
-      <footer className="gp-footer">
+      <footer className="gp-footer" data-tour="game-footer">
         <p className="gp-footer-desc">
           {game.description || "Học liệu Tin học tương tác thiết kế trên PowerPoint (tỷ lệ 16:9)."}
         </p>
